@@ -1,0 +1,782 @@
+\documentclass[11pt]{article}
+
+% ---------------------------------------------------------------------------
+% Explicitly correlated wavefunctions as classical seeds and property
+% references for sample-based quantum diagonalization beyond the
+% Born-Oppenheimer approximation.
+%
+% Generated from ECG_seeding_sqd.md by md2tex_seeding.py (template:
+% ECG_Julia_V1/docs/ECG_Julia_paper.tex). Compile on Overleaf (pdflatex);
+% local Tectonic build is a checker only.
+% Author: Alain Chance (MOLKET SAS).
+% ---------------------------------------------------------------------------
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+% float placement: let figures share a page with text instead of taking a float page
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+\usepackage{geometry}
+\geometry{margin=1in}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{lmodern}
+\usepackage{orcidlink}
+
+\title{Explicitly correlated wavefunctions as classical seeds and property references for sample-based quantum diagonalization beyond the Born--Oppenheimer approximation}
+
+\author{Alain Chanc\'e\thanks{MOLKET SAS. Correspondence:
+\texttt{alain.chance@gmail.com}.}~\orcidlink{0009-0004-3619-2267}}
+
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This work evaluates how well hybrid classical--quantum simulation methods capture not only the energy of small atomic and molecular systems, but also their other properties: contact densities, molecular structure, and state identity --- the spin sector a computed state actually lives in. It employs explicitly correlated Gaussian (ECG) wavefunctions both as references for evaluating these properties and as classical seeds for sample-based quantum diagonalization (SQD), on the simulator and on IBM quantum hardware. Our testbeds --- positronium hydride, the muonic heliumlike ions, the HD$^+$ molecular ion, and the positronium anion and molecule --- realize three typical failure regimes: boxes that lack the property no matter how configurations are selected, boxes that hold it exactly with no selection needed, and the middle regime where the selection itself decides. In every regime the property error dwarfs the energy error: a subspace can converge the energy to microhartrees while misstating an annihilation rate, a bond length, or the spin by whole percent. Property fidelity, not energy, is the discriminating test of a multicomponent simulation.
+\end{abstract}
+
+\tableofcontents
+
+
+% =====================================================================
+\section{Introduction}\label{sec:1}
+
+
+Many fundamental processes in chemistry and physics place quantum mechanics on both sides of the electron--nucleus divide. Wherever a light particle --- a quantum proton, a muon, a positron --- moves on the same footing as the electrons, the Born--Oppenheimer (BO) separation of electronic and nuclear motion ceases to be a controlled approximation: zero-point motion, mass polarization and particle--particle correlation enter the observables at leading order, and a clamped-nucleus treatment misstates the physics rather than merely approximating it \cite[Ch.~9]{SharkeyChance2e}. Annihilation rates in positronic matter and hyperfine splittings in muonic atoms are extreme examples: both are governed by coalescence-point densities that exist only in an all-particle treatment.
+
+Explicitly correlated Gaussians (ECGs) are the natural variational language for this regime \cite{BubinChemRev2013,SharkeyChance2e}. Because the interparticle distances enter the basis functions explicitly, ECG expansions describe cusps, diffuse positronic structure and full many-particle correlation with closed-form matrix elements and analytic gradients, at finite nuclear mass and with every particle treated quantum-mechanically. The reference wavefunctions of this work were produced with a production implementation of the ECG methodology whose open-source line, formalism and validation suite are documented in \cite{ECGJulia}; the converged wavefunction parameters themselves are published in full with this paper.
+
+Classical algorithms for exact diagonalization scale exponentially with system size, which motivates quantum computation as an alternative route to molecular simulation. Two early paradigms --- quantum phase estimation and the variational quantum eigensolver --- have been joined by a third that currently defines the state of the art on hardware: sample-based methods, in which the quantum processor proposes configurations and a classical diagonalization in the sampled subspace delivers the energy. Sample-based quantum diagonalization (SQD) and its variants \cite{SQD,SharkeyChance2e,Piccinelli2026} have produced the largest chemistry demonstrations on quantum processors to date \cite{IBMQCSC,SungMotta2025}. The multicomponent problem has been carried along the same arc: simulated phase estimation on nuclear-orbital-plus-molecular-orbital models of $H_{2}$ and HT \cite{Veis2016}, NEO unitary coupled cluster and VQE on positronium hydride and on $H_{2}$ with a quantum proton \cite{PavosevicHS2021}, adaptive VQE in nuclear--electronic frozen natural orbitals that compresses an $H_{2}$/$D_{2}$ NEO simulation from 290 to 14 qubits \cite{Nykanen2023}, the same machinery compressed by approximate circuit compilation to compute a proton-transfer barrier and the proton densities along the reaction path on a device model \cite{Kovyrshin2026}, and now sample-based methods with error mitigation on hardware: the dominant error in the recent PsH benchmark \cite{NEOQC} is no longer the device but the one-particle basis --- a 0.216 Ha artefact from an electron-optimized contraction applied to a positron.
+
+For the reader who knows selected configuration interaction, SQD is best seen as its hardware-native form. A configuration is an occupation string --- which orbital each particle occupies, one register per particle type --- and the exact wavefunction in a given orbital basis is a linear combination of all of them (in-basis FCI). Selected CI keeps only the configurations a selection rule deems important and diagonalizes the Hamiltonian in their span; SQD replaces the rule by a quantum circuit. The circuit is prepared so that its measurement outcomes are configurations; it is sampled a few thousand times (``shots''); the bitstrings carrying the right particle number in every register are kept; the Hamiltonian is diagonalized exactly in the span of the distinct configurations collected; and the resulting ground vector biases the next round of sampling (``configuration recovery''), typically over a handful of iterations. Because the energy comes from the classical diagonalization and not from the device, the method tolerates hardware noise: a noisy sample is a worse selection, not a wrong energy. The classical seed of this paper enters at two points --- as a deterministic selector (rank the configurations by their ECG amplitude and keep the top D) and as the distribution the sampling circuit is prepared to reproduce (the proposer) --- and the two combine as reference augmentation, the deterministic top-D span united with the sampled configurations. Table 2 collects this vocabulary.
+
+What the benchmark literature almost never reports is whether the selected subspaces carry correct \emph{properties}. Even the most basic property of all --- state identity, the spin sector a subspace minimum actually lives in --- is rarely stated. Contact operators make the sharpest probes: they carry first-order sensitivity to the wavefunction, coalescence-point support, and direct physical meaning ($2\gamma$ annihilation rates in positronic systems, Fermi-contact hyperfine coefficients in muonic ones).
+
+Our testbeds are chosen to realize three distinct failure regimes. In positronium hydride the property weight lies \emph{outside} the orbital-product box --- the multicomponent configuration-interaction space built from one orbital set per particle (\S\ref{sec:2.3}) --- so no selector, no rule for choosing which configurations to keep (\S\ref{sec:2.6}), can recover it at any subspace dimension. In the muonic heliumlike ions the box can be made essentially exact, the property burden moves to single-particle resolution and reduced-mass physics, and selection has nothing to do. Between these brackets lies the designed middle regime --- systems bound purely by correlation, where property-relevant configurations are in the box but energy-buried and selection itself is on trial; the HD$^+$ molecular ion and the positronium anion realize it, and di-positronium probes its boundary.
+
+In this work, we employ the ECG states for evaluating properties of small atomic and molecular systems --- energies, contact densities, molecular structure and state identity --- and as classical seeds for the SQD loop, on the simulator and on IBM quantum hardware.
+
+
+% =====================================================================
+\section{Methods}\label{sec:2}
+
+
+\subsection{Companion notebooks}\label{sec:2.1}
+
+
+Every result in this paper is carried by companion Jupyter notebooks that ship with the reproduction package. Two drive the quantum-computing legs: psh2.ipynb (positronium hydride) and HDplus.ipynb (HD$^+$, including the measured property(D) fork). Five more integrate the verification scripts with the narrative of their Results subsections: muonic.ipynb (\S\ref{sec:3.2}--3.4), positronium.ipynb (\S\ref{sec:2.2} and \S\ref{sec:3.5}), d3plus.ipynb (\S\ref{sec:3.6}), nitrogen.ipynb (\S\ref{sec:3.7}) and spin.ipynb (\S\ref{sec:3.8}). Each notebook drives the same pipeline in three modes: an Aer simulator mode that reproduces the noiseless reference numbers on a laptop with no IBM account; a submission mode for real IBM hardware, double-gated so that a job is sent only after the transpiled circuit depths and the account's remaining quota are printed and two explicit switches are set; and a retrieval mode that regenerates every hardware result from a finished job identifier at zero quantum-processor cost. The archived sample sets and job records (psh2\_qpu\_job.json, hd\_qpu\_job.json) are part of the data deposit, so the hardware analysis is reproducible without any account at all. The pipeline conventions extend the open SQD\_Alain code \cite{SQD}.
+
+\subsection{Reference wavefunctions}\label{sec:2.2}
+
+
+Every reference state is an expansion in explicitly correlated all-particle Gaussian functions in the form set out in Chapter 9 of \cite{SharkeyChance2e} (Section 9.1.1, Figure 9.4 there), which treats electrons, positrons, muons and nuclei on an equal footing:
+
+\[\Psi(\mathbf{r},\mathbf{s})=\sum_{k=1}^{K} c_k\,\hat{Y}\,\phi_k(\mathbf{r})\,\chi_k(\mathbf{s}),\qquad \phi_k(\mathbf{r})=\exp(-\mathbf{r}'\,\mathbf{A}_k\,\mathbf{r}),\qquad \mathbf{A}_k=A_k\otimes I_3,\qquad A_k=L_kL_k'.\]
+
+Here r collects the internal Cartesian coordinates of the n pseudo-particles that remain after the centre-of-mass motion is separated, the $c_k$ are the linear expansion coefficients, $\hat{Y}$ is the permutation-symmetry projector built from Young tableaux --- the general form of the Pauli principle for the identical particles of each species, one projector per system here --- $\chi_k(\mathbf{s})$ is the spin function, and $\phi_k$ is the spatial ECG, rotationally invariant, whose n $\times$ n exponent matrix $A_k$ is carried in Cholesky-factorized form $A_k=L_kL_k'$ so that it is positive definite and every basis function normalizable. The nonlinear variational parameters are the entries of the $L_k$; the linear ones are the $c_k$.
+
+For the reader used to orbital methods, the off-diagonal elements of $A_k$ are the point: each $\phi_k$ is a Gaussian in every interparticle distance at once, so a single basis function already carries particle--particle correlation, the coalescence region and the diffuse structure that an orbital product can only build up configuration by configuration --- the physics that R12/F12 methods add to an orbital expansion as a correction is here carried by the basis itself, with every matrix element and its gradient in closed form through the matrix differential calculus of Kinghorn [Kinghorn1996] as developed by Bubin, Adamowicz and co-workers \cite{BubinChemRev2013}. The price is paid elsewhere: every function has n(n+1)/2 nonlinear parameters to be optimized against the energy, and the projector $\hat{Y}$, free for orbital methods (a determinant), is a sum over permutations of identical particles whose length grows factorially with their number. This is why ECGs are the method of choice for systems of a few particles with no useful separation of scales --- positronic, muonic and light non-BO molecular systems --- and why the all-electron nitrogen atom, with its 7!-term projector, marks the frontier of the approach \cite{Sharkey2014}. K denotes the number of basis functions; because the trial function is a legitimate wavefunction whose coefficients solve a generalized eigenproblem, every E in Table 1 is a rigorous upper bound to the exact non-relativistic energy.
+
+The expansions were variationally optimized with a proprietary production implementation of the ECG methodology documented in \cite{ECGJulia}; the converged parameters $\{A_k, c_k\}$ --- the wavefunction itself --- are published in full in the data deposit, and every result below is reproducible from them with the deposited Python scripts alone. Table 1 collects the reference states and their external anchors; all are variational bounds.
+
+
+\begin{table}[htbp]
+\centering
+\caption{Reference ECG wavefunctions: composition and permutation-symmetry projector $\hat{Y}$, basis size K, variational energy E, external anchor, and the gap $\Delta E$ to it. The $\infty$-mass twins are re-solves of the finite-mass bases with the nuclear mass set to infinity --- the Hamiltonian the orbital-product boxes actually solve (\S\ref{sec:2.3}).}\label{tab:1}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.159\hsize\raggedright\arraybackslash}Xll>{\hsize=0.841\hsize\raggedright\arraybackslash}Xl@{}}
+\toprule
+System (composition, $\hat{Y}$) & K & E (Ha) & Reference (Ha) & $\Delta E$ \\
+\midrule
+PsH (e$^-$e$^-$e$^+$ + $\infty$-mass p, 1+$P_{12}$) & 128 & $-$0.7891098030 & $-$0.7891967 \cite{PsHECG} & 87 $\mu$Ha \\
+$^{4}$He-$\mu$e (finite mass) & 141 & $-$402.6367934363 & $-$402.637302650 \cite{Earwood2022} & 509 $\mu$Ha \\
+$^{4}$He-$\mu$e $\infty$-mass twin & 141 & $-$414.0360552 & box reference (\S\ref{sec:2.3}) & --- \\
+$^{9}$Be-$\mu$e (finite mass) & 128 & $-$1638.0798919103 & $-$1638.080534553 \cite{Earwood2022} & 0.64 mHa \\
+$^{9}$Be-$\mu$e $\infty$-mass twin & 128 & $-$1658.6456952427 & $-$1658.646346288 \cite{Earwood2022} & 651 $\mu$Ha \\
+Ps$_2$ (e$^+$e$^+$e$^-$e$^-$, (1+$P_{12}$)(1+$P_{34}$)(1+$P_{13}$$P_{24}$)) & 128 & $-$0.5159992873 & $-$0.516003790316 \cite{Frolov2009} & 4.5 $\mu$Ha \\
+Ps$^-$ (e$^+$e$^-$e$^-$, 1+$P_{23}$) & 128 & $-$0.2620049292 & $-$0.2620050702330 \cite{Frolov2009} & 0.14 $\mu$Ha \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+Two provenance notes matter downstream. The $^{9}$Be-$\mu$e reference is a paused optimization 0.64 mHa above \cite{Earwood2022}, certified \emph{property-stable}: its contacts moved by $\le$ 0.43 \% across the entire 4.43 mHa deep-optimization stage, so the residual energy gap projects to $\le$ 0.06 \% per channel (\S\ref{sec:3.3}). And the $\infty$-nuclear-mass twins share the exact Hamiltonian with the orbital-product boxes (the method test), while the finite-mass states connect to physical hyperfine values (the physics anchor).
+
+\subsection{Multicomponent product spaces and exact projection}\label{sec:2.3}
+
+
+Each testbed is given an orbital-product space --- the ``box'' --- onto which the ECG reference is projected exactly. In the language of the nuclear--electronic orbital (NEO) method \cite{NEOReview2020}, every box is a NEO-FCI space: one orbital set per quantum particle over a clamped heavy nucleus, diagonalized exactly, so the comparison with multicomponent orbital methods is direct. The construction and its gates are:
+
+\begin{itemize}
+  \item Product configurations |i j k \ldots{}$\rangle$, one register per quantum particle (PsH: $\alpha$-electron, $\beta$-electron, positron; muonic: electron, muon --- distinguishable, no antisymmetry); species orbitals from symmetry-blocked canonical orthogonalization of origin-centred Gaussian bases (pyscf integrals, cart=True; positron = sign-flipped attraction).
+  \item In-basis FCI by dense diagonalization of the product-space Hamiltonian (all boxes $\le$ 8,800 configurations). Gate: the 6-31G/6-31G box reproduces the published $-$0.572838 Ha to 0.0 $\mu$Ha.
+  \item Exact projection $\langle ijk|\Psi\rangle$ in closed form (Gaussian moment integrals; for p/d configurations via Isserlis pairing of second moments). Self-normalization via the ECG Gram matrix. Gates: parity zeros exact; projected-vector Rayleigh quotient above in-basis FCI (variational consistency); norm-capture W $\equiv$ |$P_{\mathrm{box}}$ $\Psi$|$^{2}$ $\le$ 1.
+  \item Muonic boxes: electron register $\times$ muon register over one clamped-nucleus union basis; 26-term even-tempered s ladders per species (ratio 1.85 --- the 400 Ha muon channel demands \textasciitilde{}$10^{-7}$ relative single-particle accuracy; the even-tempered choice, rather than a contracted nuclear set of the PB family \cite{YuPavosevicHS2020}, is dictated by that dynamic range) with the muon exponents scaled by $(Zm_\mu)^2$ $\approx$ $1.7\times10^{5}$, plus p shells --- the orbital-product treatment of muons and positrons pioneered by the any-particle molecular-orbital approach \cite{APMO2019,Charry2018}; electron orbitals canonicalized in the muon's mean field (the muon screens one nuclear charge).
+  \item Ps$^-$/Ps$_2$ boxes (the no-centre design, implemented and measured --- \S\ref{sec:3.5}): a lab-frame orbital box would confine the centre of mass, so the boxes are built on internal-coordinate pseudo-particle registers over the reference positron --- exact CM removal, pseudo-particle masses $\mu$ = 1/2, and the O(1) mass-polarization couplings $-(1/m_0)\nabla_i\cdot\nabla_j$ as two-register ip-ovlp terms --- i.e. the internal Hamiltonian of \cite[Ch.~9]{SharkeyChance2e} and \cite{BubinChemRev2013} carried to the orbital-product side, with the ECG projection as the two-/three-coordinate Isserlis reduction through the permutation symmetrizer (amplitude $c_m/\sqrt{|G|\langle\phi_m|\hat{Y}\phi_m\rangle}$ for a group-sum $\hat{Y}$). The frame gates itself: an electron register alone IS the Ps atom (E = $-$0.25, reproduced to $10^{-8}$); the second-positron register is repelled by the reference and bound only through the electrons --- the HD$^+$ proton-register situation of \S\ref{sec:3.1}.5.
+\end{itemize}
+
+
+\subsection{Contact operators, closed form on both sides}\label{sec:2.4}
+
+
+Every contact density is evaluated in closed form on both sides of the divide, through two independent formula chains (the ECG side in the Kinghorn--Bubin--Adamowicz closed forms [Kinghorn1996, BubinChemRev2013]):
+
+\begin{itemize}
+  \item ECG side: for exp($-$r'(M$\otimes$$I_{3}$)r), $\langle$$\delta^3$(d$\cdot$x)$\rangle$ = $Z\cdot(\pi\,d'M^{-1}d)^{-3/2}$ (marginal-density route), cross-checked per term against the row/col-deletion identity $\det(\tilde{M})=\det(M)\,(M^{-1})_{ii}$.
+  \item Orbital side: one-body contacts as orbital values at the origin; two-body coalescence as four-Gaussian contact integrals (per-axis moments to $x^{8}$ for d$\times$d pairs), validated against numeric quadrature.
+  \item Normalization self-computed via the ECG Gram matrix (never trusted from the solver).
+  \item The two routes are independent formula chains through different spaces; where both apply they cross-agree to 0.1--0.2 \% per channel (\S\ref{sec:3.2}), which doubles as a machinery validation.
+\end{itemize}
+
+
+\subsection{SQD with ECG-informed samplers}\label{sec:2.5}
+
+
+The SQD leg encodes the product space on qubits and lets an ECG-informed sampler propose the configurations that subspace diagonalization then resolves. Everything below is implemented in the companion notebooks (psh2.ipynb, HDplus.ipynb) with Qiskit and Qiskit Aer; the hardware legs use the Qiskit Runtime Sampler.
+
+\subsubsection{Encoding}\label{sec:2.5.1}
+
+
+A configuration |i j k \ldots{}$\rangle$ is one orbital index per register (\S\ref{sec:2.3}), so we encode each register's index in binary on its own block of qubits: a register with n orbitals uses $\lceil \log_2 n\rceil$ qubits, and a measured bitstring decodes register by register into the integers (i, j, k, \ldots{}). This is a compact configuration encoding --- the qubit count grows with the logarithm of the number of orbitals per register, not with their number --- and it is not a fermionic (Jordan--Wigner) mapping: exchange antisymmetry between the two electrons is imposed classically in the box, not by the qubit register, and the qubit counts below are therefore not comparable to those of second-quantized multicomponent circuits \cite{NEOQC,PavosevicHS2021,Nykanen2023}. Codes above the orbital count of a register ($n \le 2^{q}$) are unphysical; a bitstring is \emph{valid} when every register decodes below its orbital count, and only valid bitstrings enter the subspace (the ``valid shots'' of \S\ref{sec:3.1}). This particle-number-style post-selection is the only error mitigation applied.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}l>{\hsize=1.000\hsize\raggedright\arraybackslash}Xllll@{}}
+\toprule
+system (largest box) & registers & orbitals per register & qubits per register & qubits & configurations \\
+\midrule
+PsH & $\alpha$-electron, $\beta$-electron, positron & 20, 20, 22 & 5, 5, 5 & 15 & 8,800 \\
+HD$^+$ & electron, proton & 35, 30 & 6, 6 & 12 & 1,050 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+On the device the measured string is read little-endian in Qiskit's convention: for PsH the positron register occupies the leading five bits and the $\alpha$-electron the trailing five; for HD$^+$ the proton register leads. The decoding, the validity filter and the configuration bookkeeping are the same code on the simulator and on hardware.
+
+\subsubsection{Proposers}\label{sec:2.5.2}
+
+
+A proposer is the probability distribution over configurations that the sampling circuit is prepared to reproduce; the circuit is then measured a fixed number of times (shots). Three proposers are used, all built from the same primitive --- Qiskit's StatePreparation of a real, non-negative amplitude vector whose squares are the target probabilities, so that in the absence of noise the measurement statistics reproduce the target distribution exactly:
+
+\begin{itemize}
+  \item \textbf{Uniform (control).} Equal probability over the valid codes of every register, prepared independently per register; it carries no information about the state and calibrates what the ECG information buys.
+  \item \textbf{ECG product-marginals.} For each register, the marginal distribution of the ECG state projected onto the box --- for PsH the electron marginals $m_{1}$(i), $m_{2}$(j) and the positron marginal $m_{3}$(k) of |$\langle ijk|\Psi\rangle$|$^{2}$; for HD$^+$ the electron and proton marginals of |$\langle$i j|$\Psi$$\rangle$|$^{2}$ --- each loaded by an independent StatePreparation of $\surd$m on its own register. The proposer is therefore a product distribution: the ECG information enters register by register, and the correlations between registers are deliberately \emph{not} loaded. These are the shallow circuits (HD$^+$: transpiled depth 355) that carry ECG signal through the device in \S\ref{sec:3.1}.5.
+  \item \textbf{ECG pair-correlated / joint.} The joint distribution of two registers, loaded exactly by a single StatePreparation over their combined qubits: for PsH the electron-pair distribution P(i, j) on the two electron registers (10 qubits), with the positron register prepared from its marginal; for HD$^+$ the full two-register joint P(i, j) on all 12 qubits --- with two registers this proposer \emph{is} the complete ECG configuration distribution. It plays, for the multicomponent product space, the role the Jastrow layer of the local unitary cluster Jastrow (LUCJ) ansatz plays in the electronic SQD benchmarks \cite{LUCJ,Raisuddin2025} --- correlating the sampled occupations of different registers --- but it is not a Jastrow circuit: exact amplitude encoding of a classical distribution costs the depth generic state preparation costs (PsH 6,014, HD$^+$ 22,624 after transpilation, \S\ref{sec:3.1}.4--3.1.5), where LUCJ's hardware-local layer has O(1) depth; and being classically samplable it is a test of the SQD loop, not a quantum advantage.
+\end{itemize}
+
+
+Circuits are transpiled for the target device with Qiskit's preset pass manager at optimization level 3 (the depths and two-qubit-gate counts quoted in \S\ref{sec:3.1} are those of the transpiled circuits), submitted as one Sampler job of several circuits at 4,096 shots each on the least-busy operational backend with enough qubits (ibm\_marrakesh for both systems), and the counts are decoded exactly as on the simulator. \textbf{Configuration recovery} closes the loop: after each subspace diagonalization the proposer distributions are rebuilt from the current subspace ground vector --- its register occupancies for the product-marginals proposer, its two-register occupation distribution for the joint proposer --- the circuit is re-prepared and re-sampled, and the configurations found are accumulated (elitist union) over four iterations. \textbf{Reference augmentation} diagonalizes in the union of the deterministic ECG top-D span and the sampled configurations; its fair control is the deterministic ECG top-N at the same N (\S\ref{sec:3.1}.4).
+
+\subsubsection{Subspace energies by exact diagonalization in the sampled span}\label{sec:2.5.3}
+
+
+The energy of a sampled configuration set is the lowest eigenvalue of the box Hamiltonian restricted to the span of the distinct valid configurations collected, obtained by dense diagonalization (the subspaces here have at most a few thousand configurations). This replaces the fermionic selected-CI solver of the electronic SQD toolchain (solve\_sci in qiskit-addon-sqd \cite{SQD}), which assumes $\alpha$- and $\beta$-strings and recombines them into their cross-product: in the multicomponent product space the registers are distinguishable particles, the sampled configurations are used as they are, and no cross-product completion is applied. Because the energy comes from this classical diagonalization and not from the device, a noisy sample is a worse selection rather than a wrong energy, which is why the noise-dominated circuits of \S\ref{sec:3.1}.4 still return bound, physically sensible energies. The same routine evaluates the deterministic selectors (ECG-ranked and oracle top-D) and the size-matched controls, so every number in \S\ref{sec:3.1} is produced by one code path. The pipeline conventions extend the open SQD\_Alain code \cite{SQD}.
+
+The sampling protocol, common to simulator and hardware: 2,048 shots per proposer on the Aer simulator with four configuration-recovery iterations; on hardware, one Sampler job per system on ibm\_marrakesh --- for PsH, 2 circuits $\times$ 4,096 shots (pair-correlated preparation and uniform control) costing 5 seconds of quantum-processor time; for HD$^+$, 3 circuits $\times$ 4,096 shots on 12 qubits (the full ECG joint preparation, a product-marginals preparation deliberately depth-matched to the device, and a uniform control) costing 9 seconds. Retrieval and post-processing of a finished job consume no quantum-processor time (\S\ref{sec:2.1}).
+
+\subsection{Selectors and the property(D) protocol}\label{sec:2.6}
+
+
+For each selector (ECG-ranked, in-basis oracle, sampled, uniform) sweep the subspace dimension D and record E(D) together with every contact density(D). A selector fork --- property(D) separating selectors that E(D) does not --- requires property-relevant configurations that are IN the box but energy-buried; the three testbeds probe the three regimes (outside / trivially inside / designed middle).
+
+
+\begin{table}[htbp]
+\centering
+\caption{Glossary of the terms used throughout the paper.}\label{tab:2}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.476\hsize\raggedright\arraybackslash}X>{\hsize=1.524\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+term & meaning \\
+\midrule
+configuration & an occupation string |i j k \ldots{}$\rangle$, one orbital index per register --- the multicomponent analogue of a Slater determinant \\
+register & the orbital set of one quantum particle ($\alpha$-electron, $\beta$-electron, positron, proton, muon, \ldots{}); on hardware, the block of qubits encoding its index \\
+box & the orbital-product space spanned by all configurations of a given orbital set per register --- the multicomponent CI space \\
+in-basis FCI & the exact ground state of the Hamiltonian within the box (dense diagonalization) --- the ceiling any selection inside that box can reach \\
+W & norm capture of the exact (ECG) state by the box, W $\equiv$ |$P_{\mathrm{box}}$ $\Psi$|$^{2}$, 0 $\le$ W $\le$ 1; 1 $-$ W is the weight of the state outside the box \\
+D & subspace dimension --- the number of configurations kept \\
+selector & the rule that picks the D configurations: ECG-ranked (by the ECG amplitude), amplitude oracle (by the in-basis-FCI amplitude), sampled, or uniform \\
+oracle & the selector that ranks by the exact in-box FCI amplitudes --- unavailable in practice, the best a ranking can do \\
+E(D), property(D) & energy and observables of the subspace ground state as functions of D, one curve per selector \\
+selector fork & property(D) separating two selectors whose E(D) do not \\
+ansatz & a trial wavefunction or trial state used as a starting point for approximations or optimizations --- on hardware, the parametrized circuit (LUCJ in the electronic benchmarks) whose output is sampled \\
+proposer & the distribution a sampling circuit is prepared to reproduce: uniform, ECG product-marginals, ECG pair-correlated or joint \\
+shots, valid shots & the number of circuit measurements; the fraction whose bitstrings carry the right particle number in every register \\
+configuration recovery & biasing the next sampling round with the current subspace ground vector \\
+reference augmentation & diagonalizing in the union of the deterministic ECG top-D span and the sampled configurations \\
+circuit & one state preparation sampled for a fixed number of shots (a ``pub'' in Qiskit vocabulary); a hardware Sampler job runs several \\
+Qiskit & IBM's open-source software stack for quantum computing: the circuit library and transpiler used to build and compile the proposer circuits, the Aer simulator for the noiseless runs, and the Runtime Sampler primitive that executes them on IBM hardware; the SQD toolchain (qiskit-addon-sqd) is built on it \cite{SQD} \\
+contact density ($\langle\delta_{e\mu}\rangle$, $\langle\delta_{+-}\rangle$, \ldots{}) & probability density at the coalescence of a particle pair --- proportional to the $2\gamma$ annihilation rate (e$^+$e$^-$) and to the Fermi-contact hyperfine constants (electron/muon--nucleus) \\
+$\infty$-mass twin & the ECG reference re-solved with the nuclear mass set to infinity --- the Hamiltonian the clamped-nucleus box solves \\
+$\langle S^2\rangle$ & expectation value of the total spin operator squared, in units of $\hbar^2$; S(S+1) for a pure spin-S state \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+
+% =====================================================================
+\section{Results and Discussion}\label{sec:3}
+
+
+\subsection{\texorpdfstring{Positronium hydride and HD$^+$: the benchmark anatomy, the seeded loop, and the measured fork}{Positronium hydride and HD+: the benchmark anatomy, the seeded loop, and the measured fork}}\label{sec:3.1}
+
+
+Positronium hydride is the community's hardware benchmark: \cite{NEOQC} carried a multicomponent problem end to end on IBM hardware with error mitigation, in a 6-31G-class product basis chosen to fit the device, and established that with mitigation the hardware is no longer the dominant error. What remains is the basis. Our in-basis FCI in the same 8-configuration product space, with the proton clamped as in that benchmark, reproduces the published $-$0.572838 Ha to 0.0 $\mu$Ha (\S\ref{sec:2.3}); that value lies 0.216 Ha above the ECG benchmark $-$0.7891967 Ha \cite{PsHECG}, a one-particle-basis gap that this subsection quantifies channel by channel. Multicomponent coupled-cluster methods exist for this system --- NEO-CCSD and its triples extension \cite{NEOCC}, and the equation-of-motion NEO-CCSD applied to positronium hydride itself \cite{PavosevicHS2019}, and NEO unitary coupled cluster for quantum computation demonstrated on it \cite{PavosevicHS2021} --- and we did not run them; instead the in-basis FCI of each box, which is the ceiling any coupled-cluster method in the same basis can reach, serves as the oracle against which the ECG seed and the uniform control are compared, so the anatomy below bounds what any orbital-space method in these bases could deliver. The HD$^+$ molecular ion (d + p + e$^-$) joins PsH as the second hardware datapoint and as the system on which the property fork is measured. Every number below is regenerated by psh2.ipynb and HDplus.ipynb (\S\ref{sec:2.1}) from the archived job identifiers at zero quantum-processor cost.
+
+\subsubsection{The benchmark anatomy}\label{sec:3.1.1}
+
+
+Here W is the norm capture of the exact (ECG) state by the orbital-product box, W $\equiv$ |$P_{\mathrm{box}}$ $\Psi$|$^{2}$ (\S\ref{sec:2.3}): the squared norm of the state's projection onto the box, dimensionless, 0 $\le$ W $\le$ 1, with W = 1 meaning the box contains the state entirely. Energies $E_{\mathrm{FCI}}$ are in hartree (Ha); $\Delta E$ is in millihartree (mHa) against the ECG benchmark value $-$0.7891967 Ha.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.000\hsize\raggedright\arraybackslash}Xllll@{}}
+\toprule
+box & dim & $E_{\mathrm{FCI}}$ (Ha) & $\Delta E$ vs truth (mHa) & W \\
+\midrule
+6-31G/6-31G (benchmark box) & 8 & $-$0.572838 & 216.4 & 0.520 \\
++ positron diffuse s only & 24 & $-$0.650683 & 138.5 & 0.683 \\
++ electron diffuse s only & 32 & $-$0.583537 & 205.7 & 0.560 \\
+s saturation (both) & 288 & $-$0.690195 & 99.0 & 0.785 \\
++ first p shells & 1,573 & $-$0.732285 & 56.9 & 0.865 \\
++ deep p and d shells & 8,800 & $-$0.749020 & 40.2 & 0.932 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+Positron diffuse functions dominate the radial channel (78 mHa alone; electron augmentation 11); the growth 8 $\to$ 288 $\to$ 1,573 $\to$ 8,800 configurations buys 117 $\to$ 42 $\to$ 17 mHa, the slow partial-wave convergence toward the e$^+$e$^-$ cusp; and the true state's shadow in the benchmark box is not even the in-basis FCI --- the box optimizes toward a state pointing half-away from the physics (W = 0.52).
+
+\textbf{The verdict} The 0.216 Ha benchmark artefact is a positron-basis artefact, and the basis prescription follows: positron-specific diffuse s sets first, then paired angular (p$\times$p) functions; electron-side augmentation is nearly irrelevant. Even the largest box, capturing $\sim$91 \% of the correlation energy (measured from the box's own best single configuration, E = $-$0.339854 Ha, to the ECG benchmark value), holds the true state only to W = 0.932.
+
+\subsubsection{Near-oracle subspace seeding}\label{sec:3.1.2}
+
+
+Within any of these boxes, ranking configurations by their ECG amplitude |$\langle ijk|\Psi\rangle$| and diagonalizing in the top-D span tracks the in-basis-FCI oracle within a factor $\sim$1.5 at every dimension --- at small D it can even beat the amplitude-ranked oracle --- while an Aufbau baseline never converges (the E(D) sweep: psh2.ipynb).
+
+\textbf{The verdict} An ECG state is a near-oracle classical seed; what matters is the span a top-D list induces, not the order within it.
+
+\subsubsection{ECG-seeded SQD on the simulator}\label{sec:3.1.3}
+
+
+2,048 shots $\times$ 4 recovery iterations on the Aer simulator, $\Delta E$ vs in-basis FCI:
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.000\hsize\raggedright\arraybackslash}Xll@{}}
+\toprule
+proposer & distinct configs & $\Delta E$ (mHa) \\
+\midrule
+uniform & 1,854 & 219.7 \\
+ECG product-marginals & 218 & 51.8 \\
+ECG pair-correlated & 201 & 46.7 \\
+ECG-ranked top-256 (deterministic) & 256 & 4.5 \\
+top-256 $\cup$ sampled (reference augmentation) & 402 & 4.4 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+ECG information in the sampler buys $\sim$5$\times$ the accuracy at $\sim$9$\times$ fewer configurations than uniform (which, at 512 shots, does not even produce a bound state); proposer correlations help (product $\to$ pair: 5 mHa --- the inter-register correlation that LUCJ's Jastrow layer supplies in the electronic benchmarks, here loaded exactly, \S\ref{sec:2.5}); the residual gap to the ranked ceiling is sampling coverage, not proposer quality; and reference augmentation (402 configurations, 4.4 mHa) is beaten by the deterministic ECG top-402 alone (1.61 mHa) --- at equal subspace size the seed does better without the sampler.
+
+\textbf{The verdict} In every case measured here the deterministic ECG seed beat the sampler --- including at equal subspace size, where augmenting the seed with sampled configurations loses to the ranking alone (the size-matched control of \S\ref{sec:3.1}.4). The sampler's value would concentrate where the classical ranking cannot be enumerated, or where the proposer circuit prepares a distribution no classical sampler can draw from efficiently --- neither of which this paper's boxes reach.
+
+\subsubsection{ECG-seeded SQD on hardware}\label{sec:3.1.4}
+
+
+One Sampler job on ibm\_marrakesh (2 circuits $\times$ 4,096 shots; transpiled depths: pair-correlated 6,014 with 1,920 two-qubit gates --- the price of encoding the pair distribution exactly by generic state preparation, against the O(1)-depth local Jastrow layer of an LUCJ circuit \cite{Raisuddin2025} --- uniform 164; \textbf{5 seconds of QPU time}). As stated in advance, the pair-correlated preparation is noise-dominated at that depth (0 of its top-20 sampled configurations lie in the ECG top-100). Post-selection on particle number --- the valid-shot filter --- is the only error mitigation applied, and the 15 qubits are a compact binary encoding of orbital indices (\S\ref{sec:2.5}), not a fermionic mapping, so they are not comparable to the qubit count of \cite{NEOQC}; the frozen-natural-orbital compression of \cite{Nykanen2023} and the approximate circuit compilation of \cite{Kovyrshin2026} --- whose shallowest circuits keep the proton-density localization while losing the barrier height --- are different levers again, acting on the orbital space and on the circuit itself:
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.000\hsize\raggedright\arraybackslash}Xlll@{}}
+\toprule
+hardware circuit & valid shots & distinct configs & $\Delta E$ vs in-basis FCI (mHa) \\
+\midrule
+pair-correlated (ECG) & 71.4 \% & 1,078 & 70.7 \\
+uniform control & 92.0 \% & 3,016 & 217.9 \\
+ECG top-256 $\cup$ hardware-sampled & --- & 1,272 & 3.26 (top-256 alone: 4.47) \\
+ECG top-1,272, deterministic (size-matched control) & --- & 1,272 & \textbf{0.00} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+Subspace diagonalization filters the 28.6 \% invalid bitstrings and still extracts a bound, physically sensible energy, 3$\times$ closer to in-basis FCI than the uniform control at 3$\times$ fewer configurations (Aer references: 46.7 and 219.7 mHa). Augmenting the ECG top-256 seed with the broad noisy sample lowers its energy (4.47 $\to$ 3.26 mHa), but the size-matched control shows this to be a size effect: the deterministic ECG top-1,272 reaches the in-basis FCI to 0.00 mHa, and the hardware-sampled set alone sits at 70.7 mHa --- at equal subspace size the hardware sample adds nothing the ranking does not already contain (control computed from banked data only, in psh2.ipynb). One caveat remains: part of the pair-vs-uniform gap may reflect decay bias toward low-index bitstrings, which the orbital ordering (s functions first) correlates with importance; it is quantifiable from the uniform control and does not affect the robustness statement.
+
+\textbf{The verdict} A 5-second, 15-qubit hardware run slots into the ECG-seeded SQD loop and yields a bound, physically sensible energy even with a noise-scrambled proposer; at equal subspace size it does not improve on the deterministic seed.
+
+\subsubsection{\texorpdfstring{HD$^+$: the proposer wins by signal, and the measured fork}{HD+: the proposer wins by signal, and the measured fork}}\label{sec:3.1.5}
+
+
+On HD$^+$ (a 35 $\times$ 30 electron$\otimes$proton box over the same internal-frame machinery), one 9-second Sampler job on ibm\_marrakesh ran three circuits of 4,096 shots on 12 qubits:
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.947\hsize\raggedright\arraybackslash}X>{\hsize=0.789\hsize\raggedright\arraybackslash}Xll>{\hsize=1.263\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+circuit (12 qubits) & transpiled depth & valid shots & distinct configs & $\Delta E$ vs box FCI (mHa) \\
+\midrule
+ECG joint state (full correlation) & 22,624 (8,018 two-qubit gates) & 66.5 \% & --- & 10.6 (0.04 after augmentation, not size-matched) \\
+ECG product-marginals, depth-matched & 355 & 92.5 \% & 323 & \textbf{0.77} \\
+uniform control & 342 & --- & 990 & 5.04 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+The deep joint circuit reproduced the PsH failure mode on schedule --- noise-dominated yet useful downstream --- while the shallow ECG circuit lands 6.5$\times$ closer to the in-box ground state than the uniform control at 3$\times$ fewer configurations.
+
+\textbf{The verdict} Where PsH showed that the SQD loop survives a noise-dominated proposer, HD$^+$ shows an ECG-informed proposer \emph{winning on hardware by signal} once its circuit depth is matched to the device: load the correlations the hardware can carry, and let subspace diagonalization do the rest.
+
+The same box delivers the property(D) result the two bracket systems (\S\ref{sec:3.1}.6, \S\ref{sec:3.2}) make impossible. Its proton is a light nucleus bound to the deuteron only through correlation with the electron --- at mean field it is not bound at all (Table 3, Figure 1).
+
+
+\begin{table}[htbp]
+\centering
+\caption{HD$^+$ in the electron$\otimes$proton box: the self-consistent in-box NEO-HF product (the Hartree state of this NEO-FCI space), the in-box FCI, the projected ECG state (W = 0.83; $E_{\mathrm{proj}}$ is its Rayleigh quotient) and the exact ECG reference. Binding is measured from a hydrogen atom (reduced mass) plus a free proton, $-$0.49986 Ha; the last column is the peak of the proton radial density.}\label{tab:3}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.000\hsize\raggedright\arraybackslash}Xllll@{}}
+\toprule
+state in the electron$\otimes$proton box & E (Ha) & binding (mHa) & $\langle r_p^2\rangle$ (dev. vs exact) & density peak (bohr) \\
+\midrule
+NEO-HF (in-box mean field) & $-$0.49981 & unbound ($-$0.05) & 66.7 (+1463 \%) & 8.4 \\
+box FCI & $-$0.51825 & 18.4 & 7.49 (+76 \%) & 2.55 \\
+projected ECG & $-$0.48628 ($E_{\mathrm{proj}}$) & --- & 4.456 (+4.4 \%) & 2.02 \\
+exact ECG (closed form) & $-$0.59787 & 98.0 & 4.269 & 2.04 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+The mean-field proton drifts to the edge of the box; correlation inside the box recovers 18.4 of the 98.0 mHa by which the exact state binds the proton, and the in-box FCI binds it but still spreads it, while the projected ECG state is contracted toward the reference. This is the opposite of the well-documented behaviour of a quantum proton in a covalent bond, where the NEO-HF proton is too localized and electron--proton correlation broadens it \cite{NEOReview2020}: here correlation is what binds the proton and contracts it onto the deuteron. Either way, property-relevant configurations are IN the box but not energy-ordered --- the middle regime by construction.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/hdplus_proton_radial_density.png}
+\caption{HD$^+$ proton radial density $4\pi r^{2}\rho_p(r)$ (spherical average, $r_{pd}$ in bohr): the exact ECG reference in closed form, the projected ECG state inside the electron$\otimes$proton box, the in-box FCI state, and the in-box NEO-HF mean-field product. At mean field the proton is unbound and drifts to the edge of the box (peak near 8 bohr); in-box correlation binds it but leaves it spread (+76 \% in $\langle r_p^2\rangle$); the projected ECG state is contracted toward the reference, and neither box state reaches the exact curve --- the outside-the-box component of the density.}\label{fig:1}
+\end{figure}
+
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}llll@{}}
+\toprule
+D & selector & $\Delta E$ vs box FCI (mHa) & $\langle r_p^2\rangle$ dev vs exact \\
+\midrule
+4 & oracle & \textbf{20.6} & +536 \% \\
+4 & ECG & 27.6 & \textbf{+205 \%} \\
+8 & oracle & \textbf{18.9} & +1066 \% \\
+8 & ECG & 20.5 & \textbf{+117 \%} \\
+32 & oracle & 0.86 & +80 \% \\
+32 & ECG & 2.85 & +89 \% \\
+256 & both & $\approx$ 0 & +75.6 \% (box floor) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+
+At small D the two figures of merit disagree: the amplitude oracle wins the energy while destroying the density --- energy-guided selection recruits the diffuse configurations that lower E in the truncated space and inflate the proton distribution tenfold --- whereas the ECG ranking, which knows the target \emph{state} rather than the target \emph{energy}, keeps the observable an order of magnitude closer at nearly the same E. Above D $\approx$ 16 the fork closes on the box's own +75.6 \% deviation, the outside-the-box component no selection can repair.
+
+\textbf{The verdict} One system exhibits both failure modes of the squeeze, and the fork upgrades the property audit from a diagnostic to a selection criterion: on correlation-dominated systems, what a subspace is selected \emph{by} determines which observables it can be trusted \emph{for}.
+
+\subsubsection{PsH: the property anatomy}\label{sec:3.1.6}
+
+
+Both sides evaluated in closed form (\S\ref{sec:2.4}), against the ECG reference values:
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.048\hsize\raggedright\arraybackslash}Xll>{\hsize=0.952\hsize\raggedright\arraybackslash}Xl@{}}
+\toprule
+vector & $\langle\delta(r_{eN})\rangle$ (tot) & $\langle\delta(r_{e^+N})\rangle$ & $\langle\delta(r_{ee^+})\rangle$ (tot, annihilation) & $\langle\delta(r_{ee})\rangle$ \\
+\midrule
+ECG K=128 reference & 0.297970 & 0.001349 & 0.041729 & 0.003884 \\
+in-box FCI (s+p+d, 8,800 configs) & 0.330525 & 0.001999 & \textbf{0.014892} & 0.008157 \\
+projected ECG & 0.276940 & 0.001301 & 0.015632 & 0.006476 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+The box that captures $\sim$91 \% of the correlation energy recovers \textbf{36 \% of the electron--positron annihilation contact}; the electron--electron contact is 2.1$\times$ too large, the positron--nucleus contact 48 \% too large. The failure is a property of the SPACE: the projected true state does no better than the in-box FCI on the annihilation channel, and ECG-ranked and oracle subspaces converge to the same wrong box values (both box-converged by D = 256).
+
+\textbf{The verdict} Contact densities expose the box an order of magnitude harder than energy: a perfect device with exact post-processing would still misestimate annihilation observables by $\sim$3$\times$ in boxes of this class, because no state the box contains carries the electron--positron cusp. \textbf{Property fidelity, not energy, is the discriminating test of a multicomponent basis.}
+
+\subsection{\texorpdfstring{Muonic $^{4}$He-$\mu$e: the inverted anatomy}{Muonic 4He-mue: the inverted anatomy}}\label{sec:3.2}
+
+
+The muonic ion is a three-scale system --- hydrogenic muon channel, unscreened Z = 2 electron cusp inside the muon orbit, cross-scale correlation --- and building its reference basis is itself the basis-failure story (construction and gates: muonic.ipynb). The finite-mass reference sits 509 $\mu$Ha from \cite{Earwood2022} (Table 1). The box anatomy at infinite nuclear mass --- the clamped Hamiltonian the box actually solves, with the ECG twin re-solved on it --- is the PsH story inverted:
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.000\hsize\raggedright\arraybackslash}Xl@{}}
+\toprule
+quantity & $^{4}$He-$\mu$e \\
+\midrule
+ECG vs Earwood (finite mass): $\langle\delta_{e\mu}\rangle$ & +0.11 \% \\
+ECG vs Earwood (finite mass): $\langle\delta_{\mu N}\rangle$, $\langle\delta_{eN}\rangle$ & $-$1.5 \% each \\
+$\infty$-mass twin held by the box: $1-W$ & $8.7\times10^{-9}$ \\
+box FCI vs the un-reoptimized twin & 0.52 mHa \emph{below} it \\
+D = 1 Hartree product vs box FCI (energy and all three contacts) & every displayed digit \\
+muon cusp vs the hydrogenic anchor $(Zm_\mu)^3/\pi$: box s ladder / ECG twin & $-$0.18 \% / $-$1.5 \% \\
+finite-nuclear-mass shift of $\langle\delta_{\mu N}\rangle$, $(\mu_\infty/\mu_{\mathrm{fin}})^3$ & +8.75 \% \\
+orbital-side vs ECG-side contact operators (same state) & 0.1--0.2 \% per channel \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+The correlation channel is excellent and the nuclear-cusp channels carry the classic Gaussian deficit --- the signature that recurs throughout this paper. The product space is the exact state's home; interspecies correlation is mass-suppressed below 1 $\mu$Ha (the muon's hydrogenic polarizability scales as $1/m^3$), so the single mean-field product already carries every contact and nothing is left to select; the dense $\kappa$$^{2}$-scaled ladder out-resolves the ECG twin on the muon cusp; and the largest property physics is what a clamped box cannot represent at all.
+
+\textbf{The verdict} For the muonic ion, property fidelity is a single-particle-basis property --- cusp-ladder resolution and the reduced-mass treatment --- and subspace selection contributes nothing. The last row doubles as a cross-validation of the two independent contact-operator chains (\S\ref{sec:2.4}).
+
+\subsection{\texorpdfstring{$^{9}$Be-$\mu$e: the property(D) fork at Z = 4}{9Be-mue: the property(D) fork at Z = 4}}\label{sec:3.3}
+
+
+The prediction was recorded before the measurement: the $^{4}$He anatomy makes the $\infty$-mass heliumlike fork structurally null, and $^{9}$Be at Z = 4 would either confirm the null or reveal a Z-dependence --- either outcome reportable. The reference is the property-stable paused state of Table 1 (\S\ref{sec:2.2}); the box is the \S\ref{sec:3.2} construction with electron exponents scaled by (Z/2)$^{2}$ and the muon ladder scaling through $(Zm_\mu)^2$, all gates passing.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.032\hsize\raggedright\arraybackslash}X>{\hsize=0.968\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+quantity & $^{9}$Be-$\mu$e \\
+\midrule
+ECG vs Earwood (finite mass): $\langle\delta_{e\mu}\rangle$ / $\langle\delta_{eN}\rangle$ / $\langle\delta_{\mu N}\rangle$ & +0.17 \% / $-$0.42 \% / $-$1.08 \% \\
+$\infty$-mass twin (E = $-$1658.6456952) held by the box: $1-W$ & $1.2\times10^{-7}$ \\
+p shells & contribute nothing (four anatomy boxes agree to every digit) \\
+property(D), D = 1 \ldots{} 256, ECG-ranked and energy-oracle selectors & flat --- identical at every D \\
+box residuals vs twin: $\langle\delta_{\mu N}\rangle$ / $\langle\delta_{eN}\rangle$ / $\langle\delta_{e\mu}\rangle$ & +0.91 \% / $-$0.64 \% / +0.06--0.08 \% \\
+finite $\to$ $\infty$ mass, $\langle\delta_{\mu N}\rangle$ on the same K = 128 basis & 171 583 569 $\to$ 178 145 809, +3.82 \% = $(\mu_\infty/\mu_{\mathrm{fin}})^3$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+\textbf{The verdict} The measurement confirms the null, more emphatically than at Z = 2 (the flat sweep: muonic.ipynb). Property fidelity of two-particle muonic boxes is a \emph{single-particle-basis} property, subspace selection contributes nothing to it, and the dominant property physics remains the finite-nuclear-mass shift no clamped box can represent.
+
+\subsection{Hyperfine splittings from subspace densities}\label{sec:3.4}
+
+
+The observable-level statement of the whole argument, in the units an experimentalist reads. For the I = 3/2 nuclei \cite{Earwood2022} tabulates the electron hyperfine constants b (electron--muon) and c (electron--nucleus) and the splittings $\Delta\nu_1=(5/8)(b-3c)$, $\Delta\nu_2=(3/8)(b+5c)$; his tables imply $b=P_b\langle\delta_{e\mu}\rangle$, $c=P_c\,g_N\langle\delta_{eN}\rangle$ and the muon--nucleus constant $a=P_a\,g_N\langle\delta_{\mu N}\rangle$ with system-independent prefactors, calibrated here on his $^{9}$Be and $^{7}$Li rows and gated on his $^{11}$B and $^{7}$Li rows (all digits reproduce). Assembled from every contact set of \S\ref{sec:3.3} ($g_N(^9\mathrm{Be})=-0.784955$):
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=1.000\hsize\raggedright\arraybackslash}Xlllll@{}}
+\toprule
+state & a (MHz) & b (MHz) & c (MHz) & $\Delta\nu_1$ (MHz) & $\Delta\nu_2$ (MHz) \\
+\midrule
+Earwood (finite mass) & 526 943 768 & 120 543.79 & $-$5 418.07 & 85 498.75 & 35 045.04 \\
+ECG finite mass (this work) & 521 264 452 & 120 748.07 & $-$5 395.09 & 85 583.33 & 35 164.73 \\
+ECG $\infty$-mass twin & 541 200 290 & 120 784.24 & $-$5 395.80 & 85 607.27 & 35 176.97 \\
+box FCI ($\infty$ mass) & 546 117 307 & 120 861.55 & $-$5 361.05 & 85 590.44 & 35 271.10 \\
+projected ECG ($\infty$ mass) & 540 904 499 & 120 824.39 & $-$5 364.50 & 85 573.68 & 35 250.71 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+Three facts carry the table, from the smallest effect to the largest:
+
+\begin{itemize}
+  \item The finite-mass ECG assembly lands within 0.10 \% of Earwood's $\Delta\nu_1$, the deviation tracking the contact deficits of \S\ref{sec:3.3}: the MHz error budget is the basis, transparently.
+  \item Selector choice contributes \emph{zero}: the \S\ref{sec:3.3} sweep is flat in D, so $\Delta\nu$(D) is constant to the digits shown for every selector; the spread within the box family (tens of MHz) is basis-level.
+  \item The mass treatment dwarfs everything: clamping the nucleus shifts $\Delta\nu_1$ by +23.9 MHz and a by +3.82 \% --- 19.9 \emph{terahertz} --- three orders of magnitude beyond the $\sim$40 MHz correction-term scale of the literature Earwood compares against.
+\end{itemize}
+
+
+\textbf{The verdict} Energies certify none of this: within each mass family every underlying energy sits within a millihartree of the others, while the two families sit 20.6 Ha apart.
+
+\subsection{\texorpdfstring{Ps$_2$: the designed middle regime}{Ps2: the designed middle regime}}\label{sec:3.5}
+
+
+The PsH and muonic results bracket subspace selection into a squeeze: a property fork needs configurations that are IN the box but energy-buried, and neither bracket permits that --- PsH's annihilation weight lies outside its box, the $\infty$-mass muonic box holds the exact state at D = 1. Ps$_2$ was designed as the occupant of the middle regime, its fork pre-registered as a hypothesis:
+
+\begin{itemize}
+  \item Binding is 100 \% correlation: two ground-state Ps atoms do not bind at the mean-field product level; the entire 16.0 mHa well below the $2{\times}$Ps threshold ($-$0.5 exactly) is interparticle correlation, with no mass suppression (all masses 1).
+  \item The annihilation contact is inter-species and correlation-carried --- the channel class PsH showed converging an order of magnitude slower than energy --- with no heavy-Z cusp for the box to miss structurally.
+  \item The system has no centre: a lab-frame orbital box confines the centre of mass, so the boxes are built on internal-coordinate pseudo-particle registers (\S\ref{sec:2.3}). Ps$^-$ supplies the second correlation-bound point.
+\end{itemize}
+
+
+The observable at stake is the annihilation contact $\langle\delta_{+-}\rangle$, the probability density of finding an electron and a positron at the same point; it fixes the two-photon annihilation rate, $\Gamma_{2\gamma}$ = $50.17280268904\times10^{9}$ $\cdot$ n $\cdot$ $\langle\delta_{+-}\rangle$ $s^{-1}$ with n the number of e$^+$e$^-$ pairs (radiative correction included \cite{Frolov2009}), so a percent error in the contact is a percent error in the lifetime. The ECG references already carry the thesis in miniature. For Ps$_2$, $\langle\delta_{+-}\rangle$ = $2.17686\times10^{-2}$ per pair sits $-$1.58 \% from \cite{Frolov2009}'s $2.211775\times10^{-2}$ while the energy is 9 parts per million from the same reference; for Ps$^-$ the pairing repeats at $-$0.71 \% against 0.5 ppm --- sub-ppm energies beside percent-level coalescence densities, before any subspace enters. Ps$^-$, unlike Ps$_2$, has been produced in the laboratory, giving the contact story an experimental hook. The Ps$_2$ projector follows \cite{BubinAdamowicz2008}, Eq. (121): the + sign on (1+$P_{13}$$P_{24}$) selects the charge-conjugation-even ground sector, and factor order is immaterial since $P_{13}$$P_{24}$ conjugates $P_{12}$$\leftrightarrow$$P_{34}$.
+
+The Ps$^-$ two-register box, run first because Ps$^-$ holds a banked reference, is the decisive frame test; the Ps$_2$ three-register box then resolves the hypothesis:
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.622\hsize\raggedright\arraybackslash}X>{\hsize=1.465\hsize\raggedright\arraybackslash}X>{\hsize=0.912\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+box (internal coordinates, exact CM) & Ps$^-$ (2 registers, $35^2$) & Ps$_2$ (3 registers, $22^3$ = 10,648) \\
+\midrule
+binding & 9.6 of the 12.0 mHa correlation well & \textbf{93.9 mHa above} the $2{\times}$Ps threshold (ECG: 16.0 below) \\
+ECG state held by the box, $1-W$ & $3.1\times10^{-3}$ & 0.31 \\
+annihilation contact $\langle\delta_{+-}\rangle$ vs ECG closed form & +0.10 \% & $-$39.3 \% floor, both selectors, D = 1 \ldots{} 4096 \\
+in-box energy vs D & converges to sub-$\mu$Ha & converges to sub-$\mu$Ha \\
+the fork & suppressed same-sign channel $\langle\delta_{--}\rangle$ ($1.785\times10^{-4}$) swings $-$86 \% $\to$ +312 \% $\to$ +155 \%; projected ECG reads +164 \% & none \\
+per-pair anatomy & --- & reference-positron pairs +13 \%; second-positron pairs 92 \% missing \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+Ps$^-$ is the true middle-regime datum: the box binds, the energy converges, and the suppressed channel's D-trajectory crosses zero at an interior D --- an intermediate-D agreement is an error crossing zero, not convergence, because the channel's coalescence structure is beyond the orbital box's operator resolution. Ps$_2$ measures the no-centre failure quantitatively: the missing physics is register--register correlation at long range (a second Ps atom built from two registers far from the origin), which a one-centre s+p product resolves only through high angular waves --- the p shells recovered 60 mHa of it, 94 remain.
+
+\textbf{The verdict} No selector fork --- for the PsH reason (the property physics lies outside the box), not the muonic reason (trivially inside it). The squeeze closes symmetrically on its designed occupant; the middle regime is actually occupied by Ps$^-$ and HD$^+$ (\S\ref{sec:3.1}.5), where boxes bind, energies converge, and the property verdict separates construction from selection. The cost story sharpens as designed: the register product grows as $n^3$ and is still 94 mHa short of binding at 1$0^{4}$ configurations --- the first testbed where exact diagonalization stops being free before the physics arrives.
+
+\subsection{\texorpdfstring{Molecular-structure observables on a published wavefunction: the D$_3^+$ cut test}{Molecular-structure observables on a published wavefunction: the D3+ cut test}}\label{sec:3.6}
+
+
+The thesis --- energy-certified $\ne$ property-certified --- is not special to contact densities or to our own wavefunctions, and the argument behind it is classical: for a variational wavefunction the energy is stationary, second order in the error of the state, while every other expectation value is first order. What is not classical is how large that gap is for a state-of-the-art non-BO wavefunction, and we quantify it on the published 400-function ECG wavefunction of D$_3^+$ behind the ``quantum definition of molecular structure'' of \cite{Lang2024}, whose deliverable is the molecular structure read from the nuclear distribution |$\Psi$|$^{2}$. In a non-BO wavefunction the nuclei are not placed at input coordinates; a bond length exists only as a nuclear pair-distance distribution and its moments, here $\langle r_{DD}\rangle$ = 1.703, $\langle r_{De}\rangle$ = 1.605, $\langle r_{ee}\rangle$ = 2.021 (their Table 1). Our machinery first reproduces their results analytically --- the energy to $3\times10^{-12}$ Ha, the Gram matrix elementwise to $4.8\times10^{-13}$, all three distances to every published digit (d3plus.ipynb). The proper convergence axis of such a wavefunction is the number of functions K, which the authors track; the reference basis is near-degenerate ($\lambda_{\min}(S)$ = $1.2\times10^{-6}$, $\kappa(S)$ = $1.4\times10^{8}$), the healthy, strongly overlapping signature of an optimized ECG expansion rather than a defect. Truncating it by canonical orthogonalization (keep $\lambda$ > cut) is not a convergence study but a controlled perturbation of a converged state, and it separates what the energy certifies from what the observables inherit:
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lllllll@{}}
+\toprule
+cut & kept & $\Delta E$ (Ha) & $|\langle c|c_0\rangle|$ & $\langle r_{DD}\rangle$ & $\langle r_{De}\rangle$ & $\langle r_{ee}\rangle$ \\
+\midrule
+$10^{-6}$ & 400 & $3\times10^{-13}$ & 1.0000 & 1.7029 & 1.6054 & 2.0207 \\
+$3\times10^{-6}$ & 399 & $1.2\times10^{-3}$ & 0.9897 & 1.6717 & 1.5857 & 1.9988 \\
+$10^{-5}$ & 394 & $3.9\times10^{-3}$ & 0.9562 & 1.6360 & 1.5642 & 1.9752 \\
+$10^{-4}$ & 375 & $1.2\times10^{-2}$ & 0.8519 & 1.5718 & 1.5246 & 1.9318 \\
+$10^{-3}$ & 328 & $2.8\times10^{-2}$ & 0.7070 & 1.5041 & 1.4853 & 1.8874 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/d3_rDD_distribution.png}
+\caption{D$_3^+$ deuteron--deuteron pair-distance distribution $P(r_{DD})$ of the published 400-function wavefunction of \cite{Lang2024} and of its canonical-orthogonalization truncations to 394 and 328 functions, in closed form (the remaining coordinates integrate out analytically pair by pair). Each cut shifts the whole distribution to shorter distances (peaks at 1.70, 1.63 and 1.50 bohr) while the energy moves by 0.3 \% and 2 \% respectively.}\label{fig:2}
+\end{figure}
+
+
+\textbf{Removing one near-null function costs 0.09 \% of the energy and 1.8 \% of $\langle r_{DD}\rangle$} --- the $\sim$20$\times$ first-order-over-second-order amplification, measured. Each cut shifts the entire D--D distribution to shorter distances --- its peak moves from 1.70 to 1.63 and 1.50 bohr (Figure 2) --- so the near-null combinations do not merely carry a diffuse tail: they set the position of the nuclear framework itself.
+
+\textbf{The verdict} The qualitative conclusion of \cite{Lang2024} (an equilateral-triangle topology) is robust; what this measurement quantifies is that the structure inferred from a wavefunction carries a first-order sensitivity --- $\sim$2 \% per near-null function --- that 16-digit energy reproducibility, which their repository makes possible and we achieved, cannot certify. Molecular-structure observables join annihilation contacts and hyperfine-type densities as a third class on which the property audit, not the energy, is the discriminating test.
+
+\subsection{ECG-seeded selection on the nitrogen atom}\label{sec:3.7}
+
+
+The nitrogen atom enters as the control system, through the paper's one publicly documented ECG lineage: its all-electron finite-nuclear-mass ECG treatment \cite{Sharkey2014} is presented in Chapter 9 of \cite{SharkeyChance2e} and carried by the open implementation \cite{ECGJulia}, and it is the atom on which the state-identity demonstration of \S\ref{sec:3.8} runs. Unlike the positronic and muonic testbeds, nitrogen has excellent classical competition --- CCSD amplitudes and a free FCI oracle --- so it calibrates what ECG seeding is and is not (data and measurement: nitrogen.ipynb). The measurement runs over a screened pool of 1,995 Slater determinants --- the oracle's top 1,500 by exact FCI amplitude plus 500 control determinants outside that head --- each assigned an ECG-estimated probability by projecting the ECG state onto the determinant basis. Two baselines frame the ECG ranking: an excitation-rank baseline that orders determinants by their excitation level from the Hartree--Fock reference, and CCSD amplitudes.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/nitrogen_rank_quality.png}
+\caption{Rank quality of the ECG seed on the nitrogen atom: ECG-estimated configuration probabilities against exact FCI amplitudes over the screened pool of 1,995 determinants (the oracle's top 1,500 plus 500 controls), Spearman $\rho$ = 0.454.}\label{fig:3}
+\end{figure}
+
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}l>{\hsize=0.850\hsize\raggedright\arraybackslash}X>{\hsize=1.000\hsize\raggedright\arraybackslash}X>{\hsize=1.150\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+role of the ECG ranking & measure & ECG & competitors \\
+\midrule
+rank quality & Spearman $\rho$ vs exact amplitudes & 0.454 (K = 32, E = $-$54.335196); 0.441 (K = 20, E = $-$54.121954) & --- \\
+deterministic selector & $\Delta E$ vs FCI at D = 100 (mHa) & 34.1 & excitation-rank 68.9 $\cdot$ amplitude oracle 10.4 $\cdot$ CCSD \textbf{3.9} \\
+sampling proposer & $\Delta E$ vs FCI at 100 shots (mHa) & \textbf{57.9} & uniform 1005.3 \\
+sampling proposer & $\Delta E$ vs FCI at 300 shots (mHa) & \textbf{24.7} & uniform 960.2 \\
+sampling proposer & a few thousand shots & converge as the pool saturates &  \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+The ranking ships from a K = 32 all-electron ECG state at E = $-$54.335196 Ha, an interim checkpoint of its optimization that sits 0.110 Ha above the K = 32 benchmark of \cite{Sharkey2014} ($-$54.445609 Ha), and the earlier K = 20 state ($-$54.121954 Ha) gives $\rho$ = 0.441: a 213 mHa improvement of the energy moved the rank correlation only within its split-half scatter --- the paper's thesis in miniature, the energy is not the property. As a \emph{deterministic selector} the ECG ranking is mid-tier --- and CCSD even beats the amplitude oracle: the \S\ref{sec:3.1}.2 lesson again, that what decides E(D) is the subspace a top-D list induces, not the quality of its ordering --- in a two-spin-register code the $\alpha$- and $\beta$-strings of the selected determinants recombine into every cross-product, so the diagonalized space is larger than D and depends on how the strings combine. As a \emph{sampling proposer} --- the form the SQD loop actually consumes --- the same ranking separates dramatically in the low-shot regime.
+
+\textbf{The verdict} On a single-reference atom with mature classical amplitudes, ECG seeding does not displace CCSD as a selector; its value is as a proposer in the low-shot sampling regime, and above all where CCSD-class amplitudes do not exist at all --- the positronic and muonic territory of \S\ref{sec:3.1}--3.5.
+
+\subsection{\texorpdfstring{State identity: $\langle S^2\rangle$(D), the fourth observable class}{State identity: <S2>(D), the fourth observable class}}\label{sec:3.8}
+
+
+The cheapest property a subspace method can be judged by is which state it converged to. We measure it under the friendliest conditions selection ever enjoys: the nitrogen atom in cc-pVDZ at $M_S$ = 1/2, whose ground state is the well-separated $^{4}$S quartet, with determinants ranked by their exact FCI amplitudes. Throughout, $\langle S^2\rangle$ denotes the expectation value of the total spin-squared operator $\hat{S}^2$, in units of $\hbar^2$; a pure spin-S state has $\langle S^2\rangle$ = S(S+1), exactly 3.75 for the quartet --- the same diagnostic that exposes spin contamination in unrestricted Hartree--Fock, applied here to a selected subspace --- and full-space FCI reproduces both the anchor energy $-$54.480115 and the exact $\langle S^2\rangle$ to $10^{-8}$. Three constructions per dimension D: the naive top-D span; the same span closed under same-spatial-occupancy spin reassignment (which makes the quartet spin eigenfunctions \emph{representable}); and the spin-adapted minimum (project $S^2=3.75$ within the closed span, minimize the energy there).
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lllllll@{}}
+\toprule
+D & E naive & $\langle S^2\rangle$ naive & E closed & $\langle S^2\rangle$ closed & E adapted & $\langle S^2\rangle$ adapted \\
+\midrule
+8 & $-$54.395146 & 3.745 & $-$54.401882 & 3.750 & $-$54.401882 & 3.750000 \\
+32 & $-$54.414952 & 3.747 & $-$54.421384 & 3.750 & $-$54.421384 & 3.750000 \\
+128 & $-$54.452573 & 3.749 & $-$54.457463 & 3.750 & $-$54.457463 & 3.750000 \\
+256 & $-$54.472357 & 3.750 & $-$54.473023 & 3.750 & $-$54.473023 & 3.750000 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/spin_adaptation_demo.png}
+\caption{State identity on the nitrogen atom: E(D) $-$ $E_{\mathrm{FCI}}$ (top, log--log) and $\langle S^2\rangle$(D) (bottom) for the naive, spin-completed and spin-adapted constructions; the dashed line is the exact quartet value 3.75.}\label{fig:4}
+\end{figure}
+
+
+Even here --- exact amplitudes, a gapped quartet --- the naive subspace minimum is never a spin eigenstate: $\langle S^2\rangle$ sits at 3.745--3.749 while the energy converges through tens of millihartree, and nothing in E(D) flags the admixture. The repair is free: closing the span costs a factor $\lesssim$ 2 in dimension, and the spin-adapted minimum coincides with the closed-span minimum to every digit shown. On harder systems the two separate by exactly the spin penalty the naive construction was cashing in.
+
+\textbf{The verdict} A subspace energy is only a bound \emph{within a sector} if the sector is enforced, and enforcement is a property of the construction, not of convergence. State identity joins contact densities, molecular structure and particle densities as the fourth observable class on which the property audit, not the energy, is the discriminating test --- and the one class where exactness costs nothing (spin.ipynb).
+
+\subsection{Discussion}\label{sec:3.9}
+
+
+Three findings span the subsections above and are stated here once.
+
+\textbf{The squeeze, and the regime a system occupies.} Positronium hydride (\S\ref{sec:3.1}.6) and the muonic ions (\S\ref{sec:3.2}--3.3) bracket subspace selection from opposite sides. Where the property weight lies outside the box --- 64 \% of the annihilation contact is simply absent from a space that holds $\sim$91 \% of the correlation energy --- no selector at any dimension can recover it; where the box holds the exact state at D = 1 --- the $\infty$-mass muonic product, $1-W$ $\approx$ $10^{-8}$ --- there is nothing left to select, and the dominant property physics is the finite-nuclear-mass shift a clamped box cannot represent at all. Ps$_2$ was designed as the occupant of the middle regime and resolved on the PsH side (\S\ref{sec:3.5}); the middle regime is occupied instead by Ps$^-$ and HD$^+$, where the box binds, the energy converges, and what a subspace is selected \emph{by} decides which observables it can be trusted \emph{for} (\S\ref{sec:3.1}.5). The mechanism behind every fork is classical --- the energy of a variational state is second order in the error of the state, every other expectation value is first order --- and its size is what this campaign measures: $\sim$20$\times$ on the D$_3^+$ molecular structure (\S\ref{sec:3.6}), an order of magnitude on the annihilation contacts (\S\ref{sec:3.1}.6), and, read the other way, a 213 mHa energy gain on nitrogen that leaves the rank quality of the state untouched (\S\ref{sec:3.7}). The squeeze doubles as a design principle for future benchmarks: outside-the-box failure (PsH-class --- fix the basis), trivially-inside (muonic-class --- fix the single-particle ladder and the reduced-mass correction), and the middle regime (Ps$^-$/HD$^+$-class), where selection itself is on trial. For the electronic problem the first failure has remedies of its own --- density-based basis-set corrections that accelerate the convergence of energies and first-order properties alike, whose authors state outright that properties converge more slowly with the basis than energies \cite{Traore2024}, and fully variational eigensolvers that optimize the orbitals in a multiresolution basis alongside the circuit \cite{Langkabel2026}. Neither has a multicomponent counterpart yet; the per-channel diagnosis an ECG reference supplies is what such a counterpart would be measured against.
+
+\textbf{What the seed does, and what the sampler adds.} Across the boxes, exact projection of an ECG state yields determinant rankings that select near-oracle subspaces (\S\ref{sec:3.1}.2), and the same information in a proposer beats an uninformed one $\sim$5$\times$ in accuracy at $\sim$9$\times$ fewer configurations on the simulator (\S\ref{sec:3.1}.3). The two hardware runs (14 s of QPU time in total) show the loop's two faces: the PsH job yields a bound, physically sensible energy from a noise-scrambled proposer yet, at equal subspace size, adds nothing to the deterministic seed (\S\ref{sec:3.1}.4), while the HD$^+$ job's depth-matched ECG proposer wins by signal (\S\ref{sec:3.1}.5) --- the design rule being to load only the correlations the device can carry. The nitrogen control (\S\ref{sec:3.7}) sets the scale: on a single-reference atom with mature classical amplitudes, ECG seeding does not displace CCSD as a selector; its value is as a low-shot proposer, and above all where CCSD-class amplitudes do not exist --- the positronic and muonic regime. A division of labor follows. The explicitly correlated classical wavefunction supplies the basis diagnosis, quantified per channel, the property reference physics that orbital-space methods must be measured against, and the subspace seed at near-oracle quality; the quantum sampler's one measured contribution is a signal-carrying proposer once its depth is matched to the device; a role beyond that is a prospect for configuration spaces too large to project exhaustively, which Ps$_2$-class registers are the first to approach --- and where sample-based Krylov proposers with convergence guarantees \cite{Piccinelli2026} are the systematic alternative to a classical seed.
+
+\textbf{What a benchmark should report.} The four observable classes measured here --- contact densities (\S\ref{sec:3.1}.6, \S\ref{sec:3.5}), particle densities (\S\ref{sec:3.1}.5), molecular structure (\S\ref{sec:3.6}) and state identity (\S\ref{sec:3.8}) --- argue for a change in benchmark practice: report $\langle S^2\rangle$, the cheapest witness of which spin sector a computed state lives in, and report contact and particle densities alongside the energy (the proton radial density of \S\ref{sec:3.1}.5 is the observable the multicomponent community reads). Energies alone certify little: a perfect device on a deficient box still misestimates annihilation observables by $\sim$3$\times$; the hyperfine splittings of \S\ref{sec:3.4} are decided by the mass treatment while every underlying energy within a mass family sits within a millihartree of the others; and even exact-amplitude selection of a gapped quartet never lands on a spin eigenstate unless the sector is enforced --- an enforcement that costs nothing.
+
+
+
+% =====================================================================
+\section{Conclusion}\label{sec:4}
+
+
+Property fidelity, not energy, is the discriminating test of a multicomponent basis. In every regime we measured, the property error dwarfs the energy error, and which observables a subspace can be trusted for is decided by what it was selected by. Per system class the anatomy yields concrete basis prescriptions: diffuse-augmented positron sets then paired angular functions (positronic); multi-scale ladders with cross-coupling and $(Zm_\mu)^2$-scaled exponents (muonic); centre-free internal-coordinate registers (positronium-molecular). The division of labor is equally concrete: the explicitly correlated classical wavefunction supplies the reference physics and the near-oracle seed, and the quantum sampler, at the sizes measured here, does not beat that seed --- its one measured win is a device-matched proposer that beats the uninformed control by signal. Ahead lie the symmetry-guaranteed $L=1^-$ selector fork of di-positronium --- a fork enforced by mechanism rather than hoped for --- a shallow multicomponent Jastrow-type proposer parametrized from the ECG pair correlation in place of exact state preparation (\S\ref{sec:2.5}), and the extension of the seeded loop to configuration spaces where exact diagonalization stops being free.
+
+
+% =====================================================================
+\section{Supplementary Material}\label{sec:5}
+
+
+The campaign records behind each subsection of \S\ref{sec:3} --- the HD$^+$ campaign, the $^{9}$Be-$\mu$e measurement, the positronium boxes, the D$_3^+$ cut test, the nitrogen seeding study, and the state-identity demonstration --- ship with the reproduction package (\S\ref{sec:6}), orchestrated by the companion notebooks of \S\ref{sec:2.1}. The PsH record is carried in full by \S\ref{sec:3.1} and psh2.ipynb.
+
+
+% =====================================================================
+\section{Data and code availability}\label{sec:6}
+
+
+All data and code needed to verify every claim are deposited at Zenodo (doi:10.5281/zenodo.22303450; source tree also at \url{https://github.com/AlainChance/ECG_seeding_SQD}), extending the open SQD\_Alain repository (MIT): the ECG wavefunction parameters for every reference state (exponent matrices $A_k$ and coefficients $c_k$), all product-space, projection, contact-operator, E(D)/ property(D), and SQD scripts (Python, self-contained, pyscf/qiskit/qiskit-aer), and the raw result files. The variational optimization of the ECG bases used a proprietary production implementation which is not released; no result in this work requires it --- the deposited wavefunction parameters are the complete input. A stand-alone script (verify\_reference\_energies.py) rebuilds the ECG Hamiltonian and overlap matrices in closed form from those parameters alone and reproduces every energy of Table 1 as the lowest generalized eigenvalue to better than $10^{-8}$ Ha, so the reference states can be verified without any part of the optimization code.
+
+
+\begin{thebibliography}{99}
+
+\bibitem{NEOQC}
+D. G. A. Cabral, B. Allen, F. Pavo\v{s}evi\'c, S. Hammes-Schiffer, P. D\'iez-Valle, J. S. Baker, G. Saxena, T. H. Kyaw, V. S. Batista, ``Error-Mitigation Enabled Multicomponent Quantum Simulations Beyond the Born--Oppenheimer Approximation,'' arXiv:2511.11941 (2025).
+
+\bibitem{NEOCC}
+F. Pavo\v{s}evi\'c, S. Hammes-Schiffer, ``Triple electron--electron--proton excitations and second-order approximations in nuclear-electronic orbital coupled cluster methods,'' arXiv:2206.13616 (2022).
+
+\bibitem{PavosevicHS2019}
+F. Pavo\v{s}evi\'c, S. Hammes-Schiffer, ``Multicomponent equation-of-motion coupled cluster singles and doubles: Theory and calculation of excitation energies for positronium hydride,'' J. Chem. Phys. 150, 161102 (2019). \url{https://doi.org/10.1063/1.5094035.}
+
+\bibitem{PavosevicHS2021}
+F. Pavo\v{s}evi\'c, S. Hammes-Schiffer, ``Multicomponent Unitary Coupled Cluster and Equation-of-Motion for Quantum Computation,'' J. Chem. Theory Comput. 17, 3252--3258 (2021). \url{https://doi.org/10.1021/acs.jctc.1c00220.}
+
+\bibitem{Nykanen2023}
+A. Nyk\"anen, A. Miller, W. Talarico, S. Knecht, A. Kovyrshin, M. Skogh, L. Tornberg, A. Broo, S. Mensa, B. C. B. Symons, E. Sahin, J. Crain, I. Tavernelli, F. Pavo\v{s}evi\'c, ``Toward Accurate Post-Born--Oppenheimer Molecular Simulations on Quantum Computers: An Adaptive Variational Eigensolver with Nuclear-Electronic Frozen Natural Orbitals,'' arXiv:2310.01302 (2023).
+
+\bibitem{Veis2016}
+L. Veis, J. Vi\v{s}\v{n}\'ak, H. Nishizawa, H. Nakai, J. Pittner, ``Quantum chemistry beyond Born--Oppenheimer approximation on a quantum computer: A simulated phase estimation study,'' Int. J. Quantum Chem. 116, 1328--1336 (2016). \url{https://doi.org/10.1002/qua.25176.}
+
+\bibitem{NEOReview2020}
+F. Pavo\v{s}evi\'c, T. Culpitt, S. Hammes-Schiffer, ``Multicomponent Quantum Chemistry: Integrating Electronic and Nuclear Quantum Effects via the Nuclear--Electronic Orbital Method,'' Chem. Rev. 120, 4222--4253 (2020). \url{https://doi.org/10.1021/acs.chemrev.9b00798.}
+
+\bibitem{YuPavosevicHS2020}
+Q. Yu, F. Pavo\v{s}evi\'c, S. Hammes-Schiffer, ``Development of nuclear basis sets for multicomponent quantum chemistry methods,'' J. Chem. Phys. 152, 244123 (2020). \url{https://doi.org/10.1063/5.0009233.}
+
+\bibitem{APMO2019}
+A. Reyes, F. Moncada, J. Charry, ``The any particle molecular orbital approach: A short review of the theory and applications,'' Int. J. Quantum Chem. 119, e25705 (2019). \url{https://doi.org/10.1002/qua.25705.}
+
+\bibitem{Charry2018}
+J. Charry, M. T. do N. Varella, A. Reyes, ``Binding Matter with Antimatter: The Covalent Positron Bond,'' Angew. Chem. Int. Ed. 57, 8859--8864 (2018). \url{https://doi.org/10.1002/anie.201800914.}
+
+\bibitem{ECGJulia}
+A. Chanc\'e, ``Atomic and Molecular Calculations with Explicitly Correlated Gaussians: An Efficient Open Implementation in Julia,'' Zenodo (2026), \url{https://doi.org/10.5281/zenodo.20751304;} code: \url{https://github.com/AlainChance/ECG_Julia.}
+
+\bibitem{SharkeyChance2e}
+Dr. Keeper Layne Sharkey, Alain Chanc\'e, \emph{Quantum Chemistry and Computing for the Curious: Explore quantum chemistry with Python and Qiskit through modern algorithms and real-world examples}, Second Edition, Packt, \url{https://www.packtpub.com/en-us/product/quantum-chemistry-and-computing-for-the-curious-9781807304669} (Chapter 9, Beyond Born--Oppenheimer: the internal Hamiltonian and the non-BO ECG method).
+
+\bibitem{Kinghorn1996}
+D. B. Kinghorn, ``Integrals and derivatives for correlated Gaussian functions using matrix differential calculus,'' Int. J. Quantum Chem. 57, 141--155 (1996). \url{https://doi.org/10.1002/(SICI})1097-461X(1996)57:2<141::AID-QUA1>3.0.CO;2-Y.
+
+\bibitem{BubinChemRev2013}
+S. Bubin, M. Pavanello, W.-C. Tung, K. L. Sharkey, L. Adamowicz, ``Born--Oppenheimer and Non-Born--Oppenheimer, Atomic and Molecular Calculations with Explicitly Correlated Gaussians,'' Chem. Rev. 113, 36--79 (2013). \url{https://doi.org/10.1021/cr200419d.}
+
+\bibitem{Sharkey2014}
+K. L. Sharkey, L. Adamowicz, ``An algorithm for nonrelativistic quantum-mechanical finite-nuclear-mass variational calculations of nitrogen atom in L = 0, M = 0 states using all-electrons explicitly correlated Gaussian basis functions,'' J. Chem. Phys. 140, 174112 (2014). \url{https://doi.org/10.1063/1.4873916.}
+
+\bibitem{Lang2024}
+Lucas Lang, Henrique M. Cezar, Ludwik Adamowicz, Thomas B. Pedersen, ``Quantum Definition of Molecular Structure,'' J. Am. Chem. Soc. 146 (3), 1760--1764 (2024). \url{https://doi.org/10.1021/jacs.3c11467.}
+
+\bibitem{Earwood2022}
+W. P. Earwood, ``Applications of Correlated Gaussian Functions to Few-Body Ions,'' PhD dissertation, University of Mississippi (2022), eGrove etd/2212, \url{https://egrove.olemiss.edu/etd/2212.}
+
+\bibitem{PsHECG}
+S. Bubin, K. Varga, ``Ground-state energy and relativistic corrections for positronium hydride,'' Phys. Rev. A 84, 012509 (2011); S. Bubin, L. Adamowicz, ``Nonrelativistic variational calculations of the positronium molecule and the positronium hydride,'' Phys. Rev. A 74, 052502 (2006).
+
+\bibitem{BubinAdamowicz2008}
+S. Bubin, L. Adamowicz, ``Energy and energy gradient matrix elements with N-particle explicitly correlated complex Gaussian basis functions with L=1,'' J. Chem. Phys. 128, 114107 (2008).
+
+\bibitem{Ps2lit}
+S. Bubin, L. Adamowicz, ``Nonrelativistic variational calculations of the positronium molecule and the positronium hydride,'' Phys. Rev. A 74, 052502 (2006); J. Usukura, K. Varga, Y. Suzuki, Phys. Rev. A 58, 1918 (1998); K. Varga, J. Usukura, Y. Suzuki, Phys. Rev. Lett. 80, 1876 (1998).
+
+\bibitem{Frolov2009}
+A. M. Frolov, ``Annihilation of the electron--positron pairs in positronium ion Ps$^-$ and bi-positronium Ps$_2$,'' Phys. Rev. A 80, 014502 (2009); arXiv:0905.2454.
+
+\bibitem{SQD}
+J. Robledo-Moreno et al., ``Chemistry beyond the scale of exact diagonalization on a quantum-centric supercomputer,'' Sci. Adv. 11, eadu9991 (2025); arXiv:2405.05068. Software: qiskit-addon-sqd (github.com/Qiskit/qiskit-addon-sqd); SQD\_Alain (github.com/AlainChance/SQD\_Alain, MIT).
+
+\bibitem{IBMQCSC}
+``Demonstrating a true realization of quantum-centric supercomputing,'' IBM Quantum blog, \url{https://www.ibm.com/quantum/blog/supercomputing-24.}
+
+\bibitem{SungMotta2025}
+K. J. Sung and M. Motta, ``Simulation Landscape Overview and Capabilities,'' IBM Quantum Developer Conference (QDC) 2025, \url{https://www.youtube.com/watch?v=saO-OdwBDwk.}
+
+\bibitem{Raisuddin2025}
+O. M. Raisuddin, H. Zhang, M. Motta, F. M. Faulstich, ``From Promise to Practice: Benchmarking Quantum Chemistry on Quantum Hardware,'' arXiv:2512.01012 (2025).
+
+\bibitem{Piccinelli2026}
+S. Piccinelli, A. Baiardi, S. Barison, M. Rossmannek, A. Carrera Vazquez, F. Tacchino, S. Mensa, E. Altamura, A. Alavi, M. Motta, J. Robledo-Moreno, W. Kirby, K. Sharma, A. Mezzacapo, I. Tavernelli, ``Quantum chemistry with provable convergence via randomized sample-based Krylov quantum diagonalization,'' arXiv:2508.02578 (2026).
+
+\bibitem{Kovyrshin2026}
+A. Kovyrshin, D. Manawadu, E. Altamura, G. Pennington, B. Jaderberg, S. Brandhofer, A. Nyk\"anen, A. Miller, W. Talarico, S. Knecht, F. Pavo\v{s}evi\'c, A. Baiardi, F. Tacchino, I. Tavernelli, S. Mensa, J. Crain, L. Tornberg, A. Broo, ``Approximate quantum circuit compilation for proton-transfer kinetics on quantum processors,'' Phys. Chem. Chem. Phys. 28, 3035--3054 (2026). \url{https://doi.org/10.1039/d5cp04097c}
+
+\bibitem{Traore2024}
+D. Traore, O. Adjoua, C. Feniou, I.-M. Lygatsika, Y. Maday, E. Posenitskiy, K. Hammernik, A. Peruzzo, J. Toulouse, E. Giner, J.-P. Piquemal, ``Shortcut to chemically accurate quantum computing via density-based basis-set correction,'' Commun. Chem. 7, 269 (2024). \url{https://doi.org/10.1038/s42004-024-01348-3}
+
+\bibitem{Langkabel2026}
+F. Langkabel, S. Knecht, J. S. Kottmann, ``The advent of fully variational quantum eigensolvers using a hybrid multiresolution approach,'' APL Comput. Phys. 2, 026106 (2026). \url{https://doi.org/10.1063/5.0316008}
+
+\bibitem{LUCJ}
+M. Motta, K. J. Sung, K. B. Whaley, M. Head-Gordon, J. Shee, ``Bridging physical intuition and hardware efficiency for correlated electronic states: the local unitary cluster Jastrow ansatz for electronic structure,'' Chem. Sci. 14, 11213--11227 (2023). Software: ffsim (github.com/qiskit-community/ffsim).
+
+\bibitem{G631}
+R. Ditchfield, W. J. Hehre, J. A. Pople, ``Self-consistent molecular-orbital methods. IX. An extended Gaussian-type basis for molecular-orbital studies of organic molecules,'' J. Chem. Phys. 54, 724--728 (1971).
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,26 @@
+{
+ "E_hf": -0.4998096880666401,
+ "E_FCI": -0.5182485313909979,
+ "E_proj": -0.4862837334175141,
+ "E_ECG": -0.597872408705584,
+ "dE_hf_vs_fci_mHa": 18.4388433243578,
+ "r2": {
+  "box FCI": 7.494670632778135,
+  "projected ECG": 4.455723038385462,
+  "ECG (closed form)": 4.2691203099449,
+  "NEO-HF (in-box)": 66.71534847344451
+ },
+ "r2_exact": 4.2691203099449,
+ "r2_dev_percent": {
+  "box FCI": 75.55538585594151,
+  "projected ECG": 4.370987812310445,
+  "ECG (closed form)": 0.0,
+  "NEO-HF (in-box)": 1462.742289507076
+ },
+ "peak_r_bohr": {
+  "NEO-HF (in-box)": 8.375,
+  "box FCI": 2.545,
+  "projected ECG": 2.0225,
+  "ECG (closed form)": 2.04
+ }
+}

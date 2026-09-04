@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this package, please cite it and the preprint it accompanies."
+type: software
+title: "ECG_seeding_SQD — reproduction package for 'Explicitly correlated wavefunctions as classical seeds and property references for sample-based quantum diagonalization beyond the Born–Oppenheimer approximation'"
+authors:
+  - family-names: "Chancé"
+    given-names: "Alain"
+    orcid: "https://orcid.org/0009-0004-3619-2267"
+    affiliation: "MOLKET SAS"
+license: MIT
+version: 1.0.0
+date-released: "2026-09-04"
+doi: 10.5281/zenodo.22303450
+repository-code: "https://github.com/AlainChance/ECG_seeding_SQD"
+preferred-citation:
+  type: article
+  title: "Explicitly correlated wavefunctions as classical seeds and property references for sample-based quantum diagonalization beyond the Born–Oppenheimer approximation"
+  authors:
+    - family-names: "Chancé"
+      given-names: "Alain"
+      orcid: "https://orcid.org/0009-0004-3619-2267"
+      affiliation: "MOLKET SAS"
+  year: 2026
+  doi: 10.5281/zenodo.22302915
+  notes: "Preprint (Zenodo)"

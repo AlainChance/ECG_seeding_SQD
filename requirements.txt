@@ -1,0 +1,8 @@
+# Tested versions (Python 3.13.11)
+numpy==2.3.0
+scipy==1.17.1
+matplotlib==3.11.1
+pyscf==2.12.1
+qiskit==2.5.0
+qiskit-aer==0.17.2
+qiskit-ibm-runtime==0.48.0
