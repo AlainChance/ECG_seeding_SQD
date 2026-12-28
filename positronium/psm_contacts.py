@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Ps- contact densities of the K=128 final state. Symmetrized state Y = (1 + P23)
+"""Ps- contact densities of the K=97 final state. Symmetrized state Y = (1 + P23)
 (electron singlet), particles (e+, e-, e-); internal coords x1 = r2-r1, x2 = r3-r1 so
 P23 swaps x1<->x2. Same machinery as ps2_contacts.py (group of order 2); GATE: python
 S_sym == harness S elementwise up to one global factor.
@@ -9,7 +9,7 @@ import json
 
 import numpy as np
 
-st = json.load(open("data/psm_state_K128.json"))
+st = json.load(open("data/psm_state_K97.json"))
 K = st["K"]; c = np.array(st["c"])
 S_h = np.array(st["S"]).reshape(K, K)
 print(f"K={K}  E={st['E']:.10f}")

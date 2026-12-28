@@ -3,12 +3,12 @@
 
 Rebuilds 4*pi*r^2*rho_p(r), spherically averaged, for
   * the in-box FCI state and the projected ECG state, from the proton density matrices and the
-    proton orbital coefficients banked by phase_hd_box.py (data/phase_hd_box_results.npz);
+    proton orbital coefficients written by phase_hd_box.py (data/phase_hd_box_results.npz);
   * the exact ECG reference, in closed form: for each pair (m, n) of complex Gaussians the electron
     coordinate integrates out analytically and the proton marginal is a Gaussian of exponent
     alpha_mn = det(M)/M_22 with M = conj(A_m) + A_n (the same Schur complement phase_hd_box.py
     uses for <r_p^2>).
-Gates: each curve integrates to 1 and reproduces the banked <r_p^2> (box FCI, projected ECG, ECG
+Gates: each curve integrates to 1 and reproduces the stored <r_p^2> (box FCI, projected ECG, ECG
 closed form) to 1e-4. Saves data/phase_hd_density_results.npz and the manuscript figure
 data/hdplus_proton_radial_density.png (300 dpi). Run from the hdplus/ folder."""
 import io
@@ -24,7 +24,7 @@ exec(src)
 d = np.load("data/phase_hd_box_results.npz", allow_pickle=True)
 C_p = d["C_p"]; ao_pow = d["ao_pow"]; ao_exp = d["ao_exp"]; ao_coef = d["ao_coef"]
 r2_ref = {"box FCI": float(d["r2_fci"]), "projected ECG": None, "ECG (closed form)": float(d["r2_ecg"])}
-# projected-ECG <r^2> from its density matrix and the banked r2_p operator (same route as the box script)
+# projected-ECG <r^2> from its density matrix and the stored r2_p operator (same route as the box script)
 r2_ref["projected ECG"] = float(np.einsum("kl,kl->", d["dmp_ecg"], d["r2_p"]))
 
 # grid to 20 bohr: the most diffuse proton s function (exponent 0.05) still carries ~1e-5 of the
@@ -62,7 +62,7 @@ def radial_ecg_closed_form():
 # --- in-box NEO-HF: the self-consistent Hartree product phi_e(i) phi_p(k) in the box's own orbital
 # space, i.e. the NEO-HF (mean-field) state of this NEO-FCI space. Alternate the effective one-particle
 # problems until the product energy is stationary; the box Hamiltonian H (with mass polarization)
-# is the banked one, so this is exactly what a NEO-HF code would return in these orbitals.
+# is the stored one, so this is exactly what a NEO-HF code would return in these orbitals.
 H = d["H"]; ne_ = int(d["ne"]); np_ = int(d["npb"])
 H4 = H.reshape(ne_, np_, ne_, np_)
 a = np.zeros(ne_); a[0] = 1.0; b = np.zeros(np_); b[0] = 1.0
@@ -89,7 +89,7 @@ curves = {"NEO-HF (in-box)": radial_from_dm(dmp_hf),
 print("proton radial density 4*pi*r^2*rho_p(r): normalization and <r_p^2> gates")
 for name, y in curves.items():
     norm = np.trapz(y, r); r2m = np.trapz(y*r2, r)
-    print(f"  {name:18s} integral {norm:.6f}   <r^2> {r2m:.5f}   (banked {r2_ref[name]:.5f})")
+    print(f"  {name:18s} integral {norm:.6f}   <r^2> {r2m:.5f}   (box script {r2_ref[name]:.5f})")
     assert abs(norm - 1.0) < 1e-4, (name, norm)
     assert abs(r2m - r2_ref[name]) < 1e-4, (name, r2m, r2_ref[name])
 print("GATES PASS")

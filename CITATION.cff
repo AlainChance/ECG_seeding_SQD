@@ -8,9 +8,9 @@ authors:
     orcid: "https://orcid.org/0009-0004-3619-2267"
     affiliation: "MOLKET SAS"
 license: MIT
-version: 1.0.0
-date-released: "2026-09-04"
-doi: 10.5281/zenodo.22303450
+version: 1.1.0
+date-released: "2026-12-28"
+doi: 10.5281/zenodo.25712153
 repository-code: "https://github.com/AlainChance/ECG_seeding_SQD"
 preferred-citation:
   type: article
@@ -21,5 +21,5 @@ preferred-citation:
       orcid: "https://orcid.org/0009-0004-3619-2267"
       affiliation: "MOLKET SAS"
   year: 2026
-  doi: 10.5281/zenodo.22302915
+  doi: 10.5281/zenodo.25712098
   notes: "Preprint (Zenodo)"

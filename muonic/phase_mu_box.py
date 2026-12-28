@@ -5,8 +5,8 @@ Clamped He nucleus (pyscf He+, Z=2), electron register x muon register, NO antis
 Coordinates match the twin exactly (x1 = r_mu, x2 = r_e; nucleus at origin).
 Gates: G-S (typed prim rep vs pyscf S); G-mu (muon-only vs exact -Z^2 m/2 = -413.536566);
 G-e (electron-only vs -2.0); G-quad (contact ERI vs quadrature); G-parity (odd-p amplitudes
-vanish); Rayleigh (E_proj >= E_FCI).  Twin reference: E = -414.0360552331,
-contacts muN 2.21737e7 / eN 0.315770 / emu 0.314259 (inf_twin_reference.json).
+vanish); Rayleigh (E_proj >= E_FCI).  Twin reference: inf_twin_reference.json
+(he4_inf_contacts.py).
 Anatomy ladder: s(x)s -> +e_p -> +mu_p -> full; then property(D) selector sweep on the full box.
 """
 import json
@@ -23,7 +23,7 @@ ref = json.load(open("data/inf_twin_reference.json"))
 E_TWIN = ref["E"]; C_TWIN = ref["contacts"]
 
 # ---------------- ECG twin state ----------------
-st = json.load(open("data/mu_state_inf_K141.json"))
+st = json.load(open("data/mu_state_inf_K70.json"))
 K = st["K"]; cvec = np.array(st["c"])
 As = []
 for m in range(K):

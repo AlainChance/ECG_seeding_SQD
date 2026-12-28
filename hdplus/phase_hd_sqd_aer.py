@@ -4,7 +4,7 @@ loads phase_hd_box_results.npz (H, |p_cfg|^2 -> P2, dims), builds two-register s
 (electron x proton, NQ qubits each), runs the sample -> diagonalize -> recover loop for
 three proposers: ECG product-marginals, uniform, ECG joint (i,j) — with only two registers
 the 'pair-correlated' proposer IS the full ECG joint distribution.
-Thread budget: AER_THREADS env (default 4) — 'a few threads' while ECG campaigns own the cores."""
+Thread budget: AER_THREADS env (default 4)."""
 import os
 import numpy as np
 from scipy.linalg import eigh

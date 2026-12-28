@@ -12,9 +12,9 @@ x -> T_g x, i.e. A -> T_g' A T_g. With M = conj(A_k) + T_g' A_l T_g (n x n):
   T      = 6 tr(Lambda conj(A_k) M^-1 T_g' A_l T_g) S,   Lambda_ii = 1/(2 mu_i), Lambda_ij = 1/(2 m_0)
   1/r_ij = (2/sqrt(pi)) (J M^-1 J')^{-1/2} S,           J = e_i (pair with the reference) or e_i - e_j
 (Kinghorn 1996; Bubin, Pavanello, Tung, Sharkey & Adamowicz, Chem. Rev. 113, 36 (2013)). Each
-symmetrized function is unit-normalized as in the deposit (S_raw_diag when shipped, else the
-symmetrized self-overlap), so the deposited c is used as is.
-Gate per system: |E_Rayleigh - E_deposit| < 1e-8 Ha and |E_eig - E_deposit| < 1e-8 Ha.
+symmetrized function Y phi_k has unit norm, the convention of every script of this repository, so the
+deposited c is used as is.
+Gates per system: |E_Rayleigh - E_deposit| < 1e-8 Ha, |E_eig - E_deposit| < 1e-8 Ha, |c'Sc - 1| < 1e-8.
 Run from the repository root."""
 import json
 import numpy as np
@@ -47,34 +47,35 @@ def group_from_generators(n, gens, coeffs):
     return terms
 
 SYSTEMS = {
-    "PsH": dict(file="psh/data/psh_state_K128.json", n=3,
+    "PsH": dict(file="psh/data/psh_state_K200.json", n=3,
                 masses=(INF, 1.0, 1.0, 1.0), charges=(1.0, -1.0, -1.0, 1.0),
                 proj=lambda n: [(np.eye(n), 1.0), (swap_T(n, 2, 3), 1.0)],       # 1 + P12 (electrons = coords 1,2)
                 E="E", ref=-0.7891967),
-    "4He-mue": dict(file="muonic/data/mu_state_K141.json", n=2,
+    "4He-mue": dict(file="muonic/data/mu_state_K70.json", n=2,
                     masses=(7294.29954142, 206.768283, 1.0), charges=(2.0, -1.0, -1.0),
                     proj=lambda n: [(np.eye(n), 1.0)], E="E", ref=-402.637302650),
-    "4He-mue inf": dict(file="muonic/data/mu_state_inf_K141.json", n=2,
+    "4He-mue inf": dict(file="muonic/data/mu_state_inf_K70.json", n=2,
                         masses=(INF, 206.768283, 1.0), charges=(2.0, -1.0, -1.0),
                         proj=lambda n: [(np.eye(n), 1.0)], E="E", ref=None),
-    "9Be-mue": dict(file="muonic/data/be9_state_paused_K128.json", n=2,
+    "9Be-mue": dict(file="muonic/data/be9_state_K73.json", n=2,
                     masses=(16424.2055204, 206.768283, 1.0), charges=(4.0, -1.0, -1.0),
                     proj=lambda n: [(np.eye(n), 1.0)], E="E", ref=-1638.080534553),
-    "9Be-mue inf": dict(file="muonic/data/be9_state_inf_K128.json", n=2,
+    "9Be-mue inf": dict(file="muonic/data/be9_state_inf_K73.json", n=2,
                         masses=(INF, 206.768283, 1.0), charges=(4.0, -1.0, -1.0),
                         proj=lambda n: [(np.eye(n), 1.0)], E="E", ref=-1658.646346288),
-    "Ps2": dict(file="positronium/data/ps2_state_K128.json", n=3,
+    "Ps2": dict(file="positronium/data/ps2_state_K161.json", n=3,
                 masses=(1.0, 1.0, 1.0, 1.0), charges=(1.0, 1.0, -1.0, -1.0),
                 # (1+P12)(1+P34)(1+P13P24): particles 1,2 = e+, 3,4 = e-
                 proj=lambda n: group_from_generators(n, [(swap_T(n, 1, 2), 1.0), (swap_T(n, 3, 4), 1.0),
                                                          (swap_T(n, 1, 3) @ swap_T(n, 2, 4), 1.0)], None),
                 E="E", ref=-0.516003790316),
-    "Ps-": dict(file="positronium/data/psm_state_K128.json", n=2,
+    "Ps-": dict(file="positronium/data/psm_state_K97.json", n=2,
                 masses=(1.0, 1.0, 1.0), charges=(1.0, -1.0, -1.0),
                 proj=lambda n: [(np.eye(n), 1.0), (swap_T(n, 2, 3), 1.0)], E="E", ref=-0.2620050702330),
-    "HD+": dict(file="hdplus/data/hd_state_latest.json", n=2,
+    # HD+ ref: Frolov, arXiv:2001.10649, Table I, corrected to these masses
+    "HD+": dict(file="hdplus/data/hd_state_K141.json", n=2,
                 masses=(3670.4829652, 1836.15267261, 1.0), charges=(1.0, 1.0, -1.0),
-                proj=lambda n: [(np.eye(n), 1.0)], E="E", ref=-0.597897968559, complex=True),
+                proj=lambda n: [(np.eye(n), 1.0)], E="E", ref=-0.597897968609, complex=True),
 }
 
 def load_state(spec):
@@ -145,36 +146,18 @@ def build_HS(As, spec):
 def verify(name, spec):
     As, c, d = load_state(spec)
     H, S = build_HS(As, spec)
-    # deposit normalization: each symmetrized function has unit norm
-    diag = np.array(d["S_raw_diag"]) if "S_raw_diag" in d else np.real(np.diag(S))
-    nn = np.sqrt(np.outer(diag, diag))
-    # S_raw_diag is the harness' raw diagonal; the closed-form diagonal must match it up to one global factor
-    g = np.median(np.real(np.diag(S))/diag)
-    Hn = H/nn/g; Sn = S/nn/g
+    diag = np.real(np.diag(S)); nn = np.sqrt(np.outer(diag, diag))      # unit norm including the symmetry projector
+    Hn = H/nn; Sn = S/nn
     Hn = (Hn + Hn.conj().T)/2; Sn = (Sn + Sn.conj().T)/2
-    w = eigh(Hn, Sn, eigvals_only=True)
+    w, v = eigh(Hn, Sn)
+    # one inverse-iteration step: the Rayleigh quotient removes the rounding of eigh when max|H| >> |E|
+    x = np.linalg.solve(Hn - (w[0] - 1e-9*abs(w[0]))*Sn, Sn @ v[:, 0])
+    w[0] = np.real(x.conj() @ Hn @ x)/np.real(x.conj() @ Sn @ x)
     E_dep = float(d[spec["E"]])
-    # Coefficient conventions in the deposit: (a) unit-normalized symmetrized functions (Ps2, Ps-, HD+);
-    # (b) raw functions, c_hat = c * sqrt(S_kk^raw) where S_kk^raw is the deposited raw diagonal
-    #     (PsH, muonic files carry S_raw_diag); (c) raw functions with the plain self-overlap.
-    n = spec["n"]
-    plain = np.array([np.pi**(1.5*n)*np.exp(-1.5*np.log(np.linalg.det(2*A.real))) for A in As])
-    nG = len(spec["proj"](n))
-    cands = {"unit-normalized": c,
-             "raw x sqrt(S_raw_diag)": c*np.sqrt(diag),
-             "raw x sqrt(plain self-overlap)": c*np.sqrt(plain),
-             "c / sqrt(plain self-overlap)": c/np.sqrt(plain),
-             "c / sqrt(|G| plain self-overlap)": c/np.sqrt(nG*plain),
-             "c / sqrt(S_raw_diag)": c/np.sqrt(diag)}
-    best = None
-    for conv, cc in cands.items():
-        E_ray = float(np.real(cc.conj() @ Hn @ cc)/np.real(cc.conj() @ Sn @ cc))
-        if best is None or abs(E_ray - E_dep) < abs(best[1] - E_dep):
-            best = (conv, E_ray, float(np.real(cc.conj() @ Sn @ cc)))
-    conv, E_ray, nrm = best
-    ok = abs(E_ray - E_dep) < 1e-8 and abs(w[0] - E_dep) < 1e-8
+    nrm = float(np.real(c.conj() @ Sn @ c)); E_ray = float(np.real(c.conj() @ Hn @ c))/nrm
+    ok = abs(E_ray - E_dep) < 1e-8 and abs(w[0] - E_dep) < 1e-8 and abs(nrm - 1) < 1e-8
     print(f"{name:12s} K={len(c):3d}  E_deposit {E_dep:.10f}  E_eig {w[0]:.10f} (|dE| {abs(w[0]-E_dep):.1e})  "
-          f"E_Rayleigh {E_ray:.10f} (|dE| {abs(E_ray-E_dep):.1e}, c convention: {conv}, norm {nrm:.4f})  "
+          f"E_Rayleigh {E_ray:.10f} (|dE| {abs(E_ray-E_dep):.1e}, c'Sc {nrm:.8f})  "
           f"{'PASS' if ok else 'FAIL'}" + (f"   lit {spec['ref']}" if spec["ref"] else ""))
     return ok
 

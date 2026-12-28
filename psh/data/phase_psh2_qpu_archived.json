@@ -1,0 +1,30 @@
+{
+ "pair": {
+  "valid_shots": 2926,
+  "valid_percent": 71.435546875,
+  "distinct": 1078,
+  "dE_mHa": 70.71623119598146,
+  "ecg_weight": 0.7351117457893204
+ },
+ "uni": {
+  "valid_shots": 3767,
+  "valid_percent": 91.9677734375,
+  "distinct": 3016,
+  "dE_mHa": 217.92161002457289,
+  "ecg_weight": 0.6867819223417438
+ },
+ "top20_in_ecg_top100": 0,
+ "top128_augmented": {
+  "configs": 1178,
+  "dE_mHa": 9.733771680335845,
+  "alone_mHa": 15.154383429789364,
+  "ecg_topN_mHa": 0.014682665355980618
+ },
+ "top256_augmented": {
+  "configs": 1272,
+  "dE_mHa": 3.2297230685818246,
+  "alone_mHa": 4.4326851801210765,
+  "ecg_topN_mHa": 0.012512434021116903
+ },
+ "circuit_fidelity": 0.9989813434843711
+}

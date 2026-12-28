@@ -1,19 +1,20 @@
 #!/usr/bin/env python
-"""PsH-1c: one more rung — deeper p radials (supersets of 1b) + one cartesian d shell/species.
+"""PsH box: s + p radials and one cartesian d shell per species.
 Even-parity block (s+d, they mix) and odd block (p) orthonormalized separately per species.
 ECG projection generalized: per-axis Gaussian moments via a recursive Isserlis evaluator over
 batched M^-1; covers s/p/d and every mixed combination, parity handled implicitly.
 Gates: G-S (primitive rep vs pyscf S, d normalization adapted to pyscf's own diagonal);
-monotonicity vs 1b (E_FCI < -0.732285, W > 0.8655); G-parity on odd-p-count configs.
+G-norm (c'Sc = 1: the coefficients belong to functions of unit norm INCLUDING the exchange
+1 + P12); E_FCI below the s+p box (-0.732285); G-parity on odd-p-count configs; W <= 1; Rayleigh.
 """
 import json
 import numpy as np
 from scipy.linalg import eigh
 from pyscf import gto
 
-# ---------------- ECG state (as 1b) ----------------
-st = json.load(open("data/psh_state_K128.json"))
-K = st["K"]; cvec = np.array(st["c"]); sym = np.array(st["sym_coeffs"])
+# ---------------- ECG state ----------------
+st = json.load(open("data/psh_state_K200.json"))
+K = st["K"]; cvec = np.array(st["c"])
 As = []
 for m in range(K):
     L = np.zeros((3, 3)); q = 0
@@ -23,14 +24,19 @@ for m in range(K):
     As.append(L @ L.T)
 As = np.stack(As)
 P12 = np.array([[0., 1., 0.], [1., 0., 0.], [0., 0., 1.]])
-sself = np.array([np.pi**4.5/np.linalg.det(2*A)**1.5 for A in As])
+# each basis function (1 + P12) phi_m has unit norm: self-overlap with the exchange
+sself = np.array([np.pi**4.5/np.linalg.det(2*A)**1.5 + np.pi**4.5/np.linalg.det(A + P12@A@P12)**1.5 for A in As])
 Sg = np.zeros((K, K))
 for m in range(K):
     for m2 in range(K):
-        Sg[m, m2] = (sym[0]*np.pi**4.5/np.linalg.det(As[m]+As[m2])**1.5
-                     + sym[1]*np.pi**4.5/np.linalg.det(As[m]+P12@As[m2]@P12)**1.5)/np.sqrt(sself[m]*sself[m2])
-PSI2 = 4.0*float(cvec @ Sg @ cvec)
-TRUE = -0.7891098030
+        Sg[m, m2] = (np.pi**4.5/np.linalg.det(As[m]+As[m2])**1.5
+                     + np.pi**4.5/np.linalg.det(As[m]+P12@As[m2]@P12)**1.5)/np.sqrt(sself[m]*sself[m2])
+norm = float(cvec @ Sg @ cvec)
+print(f"G-norm: c'Sc = {norm:.10f}")
+assert abs(norm - 1.0) < 1e-8, "coefficient normalization gate FAILED"
+print("G-norm PASS")
+PSI2 = 2.0*norm                      # Psi = sum_m c_m (1 + P12) phi_m/sqrt(sself_m), (1 + P12)^2 = 2 (1 + P12)
+TRUE = st["E"]
 
 # ---------------- union basis ----------------
 raw631 = gto.basis.load("631g", "H")
@@ -149,7 +155,7 @@ H = H6.reshape(dim, dim); del H6
 print("diagonalizing...", flush=True)
 wH, UH = eigh(H)
 print(f"in-basis FCI (s+p+d): E = {wH[0]:.6f}  (dE vs truth {1000*(wH[0]-TRUE):7.1f} mHa)")
-assert wH[0] < -0.732285, "monotonicity gate: E must improve on 1b"
+assert wH[0] < -0.732285, "E must lie below the s+p box"
 
 # ---------------- projection: typed prim coefficient matrices per species ----------------
 TYPES = [(0,0,0), (1,0,0), (0,1,0), (0,0,1),
@@ -185,9 +191,9 @@ def isserlis(Minv, idx):
 t = np.zeros((ne, ne, npb))
 type_list_e = list(B_e.keys()); type_list_p = list(B_p.keys())
 for m in range(K):
-    gnorm = np.sqrt(np.pi**4.5/np.linalg.det(2*As[m])**1.5)
-    for Amat, ws in ((As[m], sym[0]), (P12 @ As[m] @ P12, sym[1])):
-        f = ws*cvec[m]/gnorm
+    gnorm = np.sqrt(sself[m])
+    for Amat in (As[m], P12 @ As[m] @ P12):
+        f = cvec[m]/gnorm
         cacheMB = {}
         for T1 in type_list_e:
             e1, R1 = B_e[T1]
@@ -229,8 +235,8 @@ print("G-parity PASS")
 W = float(p_cfg @ p_cfg)
 pn = p_cfg/np.linalg.norm(p_cfg)
 E_proj = float(pn @ H @ pn)
-print(f"W (s+p+d) = {W:.4f}   (1b: 0.8655)   E_proj = {E_proj:.6f}")
-assert W > 0.8655, "monotonicity gate: W must improve on 1b"
+print(f"W (s+p+d) = {W:.4f}   E_proj = {E_proj:.6f}")
+assert W <= 1.0 + 1e-9 and E_proj >= wH[0] - 1e-10, "norm / Rayleigh gate"
 
 fci = UH[:, 0]
 orders = {

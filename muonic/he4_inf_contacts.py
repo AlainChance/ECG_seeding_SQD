@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Contact densities of the INFINITE-nuclear-mass 4He-mue twin (K=141 re-solve).
+"""Contact densities of the INFINITE-nuclear-mass 4He-mue twin (K=70 re-solve).
 No Earwood reference exists at infinite mass — these values ARE the reference for the
 clamped-nucleus orbital box (identical Hamiltonian). Same marginal-density formula and
 self-normalization as mu_contacts.py; finite-mass values printed alongside for context."""
 import json
 import numpy as np
 
-st = json.load(open("data/mu_state_inf_K141.json"))
+st = json.load(open("data/mu_state_inf_K70.json"))
 K = st["K"]; c = np.array(st["c"])
-print(f"K={K}  E={st['E']:.10f}  seed={st['seed']}")
+print(f"K={K}  E={st['E']:.10f}")
 As = []
 for m in range(K):
     L = np.zeros((2, 2)); q = 0
@@ -32,7 +32,7 @@ for m in range(K):
             C[k][m, n] = Z*(np.pi*float(d @ Minv @ d))**(-1.5)/nn
 norm = float(c @ S @ c)
 print("c'Sc =", norm)
-FIN = {"muN": 2.0390e7, "eN": 0.31570, "emu": 0.314116}  # our finite-mass values, context only
+FIN = json.load(open("data/mu_contacts.json"))["contacts"]     # finite-mass values (mu_contacts.py), context only
 print(f"{'op':>5} | {'inf-mass (BOX REF)':>18} | {'finite-mass (ours)':>18}")
 out = {}
 for k in ("muN", "eN", "emu"):

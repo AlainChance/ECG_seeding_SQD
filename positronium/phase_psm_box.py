@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Ps- internal-coordinate register box — THE DECISIVE TEST for the Ps2 box design (ii)
 (ps2_design.md Phase C): the same construction with TWO pseudo-particle registers, run
-first because we hold the reference (K=128 CGL0: E = -0.2620049292, contacts banked).
+first because we hold the reference (K=97 ECG: E = -0.2620050651, contacts in data/psm_contacts.json).
 Frame: reference particle = the e+ (m0 = 1); internal coords x1 = r2-r1, x2 = r3-r1
 (the two electrons); pseudo-particle masses mu = 1/2 each. Internal Hamiltonian
 (Sharkey & Chance Ch. 9 / Chem. Rev. 113, 36 (2013) hierarchy, m0 finite so the
@@ -12,7 +12,7 @@ Gates: G-S (typed prim rep vs pyscf); G-D (ip-ovlp antisymmetry); G-1 (single re
 Rayleigh (E_proj >= E_FCI); BINDING (box FCI < -0.25: the 12 mHa second-electron well
 is 100 % correlation). ECG projection through the 2-term symmetrizer {I, x1<->x2}.
 Property(D): <delta+-> per pair (channels delta(x1), delta(x2)) and <delta--> (contact
-ERI between registers) vs the banked psm_contacts values 2.058514e-2 / 1.784877e-4."""
+ERI between registers) vs the psm_contacts.py values (data/psm_contacts.json)."""
 import json
 import numpy as np
 from scipy.linalg import eigh
@@ -23,7 +23,7 @@ M0 = 1.0                      # reference-particle mass (e+)
 E_ONE_EXACT = -MU/2           # -0.25: one register alone IS the Ps atom
 E_ECG = None                  # set from the state json
 
-st = json.load(open("data/psm_state_K128.json"))
+st = json.load(open("data/psm_state_K97.json"))
 K = st["K"]; cvec = np.array(st["c"]); E_ECG = st["E"]
 As = []
 for m in range(K):

@@ -9,9 +9,9 @@ Empirical structure of his tables (calibrated here, then GATED on an independent
 Calibrate P_b, P_c on his 9Be row, verify on his 11B row; P_a on his 7Li row.
 (His extracted 7Li c = -4445.38 only reproduces his own Dnu1/Dnu2 with c = +4445.38;
 the sign in the extraction table is a transcription slip -- checked both ways below.)
-Then assemble Dnu for: Earwood (his deltas), our finite-mass ECG (paused deep-382 state),
+Then assemble Dnu for: Earwood (his deltas), our finite-mass ECG,
 the infinite-mass twin, the box FCI and the projected ECG state (phase_be9_box.py) --
-the observable-level statement: selector choice moves Dnu by nothing; the single-particle
+the observable-level statement: selector choice moves Dnu by at most 0.02 %; the single-particle
 basis and the reduced-mass treatment set the MHz error."""
 import json
 import numpy as np
@@ -74,7 +74,7 @@ def ecg_contacts(path):
     norm = float(c @ S @ c)
     return {k: float(c @ C[k] @ c)/norm for k in D}
 
-fin = ecg_contacts("data/be9_state_paused_K128.json")
+fin = ecg_contacts("data/be9_state_K73.json")
 inf_ = json.load(open("data/be9_inf_reference.json"))["contacts"]
 box = json.loads(str(np.load(
     "data/phase_be9_box_results.npz",
@@ -100,8 +100,7 @@ f1 = rows["ECG finite (ours)"]["dnu1"]; i1 = rows["ECG inf-mass twin"]["dnu1"]
 print(f"\nreduced-mass shift, SAME basis: a {fa:.0f} -> {ia:.0f} MHz "
       f"({100*(ia/fa-1):+.2f} % = (mu_inf/mu_fin)^3; {abs(ia-fa)/1e3:.1f} GHz no clamped box represents)")
 print(f"Dnu1 finite vs inf: {f1:.2f} vs {i1:.2f} MHz ({i1-f1:+.2f} MHz)")
-print(f"selector dependence (box, D=1..256, both selectors): NONE -- contacts flat, "
-      f"Dnu(D) constant to the digits shown (phase_be9_box.py sweep)")
+print("selector dependence (box, D=1..256, both selectors): at most 0.02 % in every contact (phase_be9_box.py sweep)")
 json.dump({"P_b": P_b, "P_c": P_c, "P_a": P_a, "g_N": gN, "rows": rows},
           open("data/be9_hyperfine_results.json", "w"),
           indent=1)

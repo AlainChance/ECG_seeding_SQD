@@ -8,7 +8,7 @@ automatically via SC = (Z m_mu)^2, single-particle gate tolerances scaled by Z^2
 Gates: G-S (typed prim rep vs pyscf S); G-mu (muon-only vs exact -Z^2 m/2 = -1654.146264);
 G-e (electron-only vs -8.0); G-quad (contact ERI vs quadrature); G-parity (odd-p amplitudes
 vanish); Rayleigh (E_proj >= E_FCI).  Twin reference: be9_inf_reference.json
-(E = -1658.6456952427, contacts muN 1.78146e8 / eN 8.589986 / emu 8.488491).
+(be9_inf_contacts.py).
 Anatomy ladder: s(x)s -> +e_p -> +mu_p -> full; then property(D) selector sweep on the full box.
 """
 import json
@@ -25,7 +25,7 @@ ref = json.load(open("data/be9_inf_reference.json"))
 E_TWIN = ref["E"]; C_TWIN = ref["contacts"]
 
 # ---------------- ECG twin state ----------------
-st = json.load(open("data/be9_state_inf_K128.json"))
+st = json.load(open("data/be9_state_inf_K73.json"))
 K = st["K"]; cvec = np.array(st["c"])
 As = []
 for m in range(K):

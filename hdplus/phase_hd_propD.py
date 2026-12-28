@@ -1,11 +1,9 @@
 #!/usr/bin/env python
-"""HD+ property(D): THE sweep on the correlation-dominated box (the last open main-text
-measurement). For each selector (ecg = |<cfg|Psi_ECG>| ranking, oracle = |FCI amplitude|
+"""HD+ property(D): the sweep on the correlation-dominated box. For each selector (ecg = |<cfg|Psi_ECG>| ranking, oracle = |FCI amplitude|
 ranking) and subspace dimension D: diagonalize H in the top-D span, record E(D) and the
 proton-density moment <r_p^2>(D), compared against the box FCI (energy) and the exact ECG
 closed form (density). Fork question: does the density separate selectors that E(D) does
-not, now that the box is correlation-dominated (W = 0.83)?
-Reference: FROZEN (Alain 2026-09-02) — E = -0.597872408706, <r_p^2>_ECG = 4.26912."""
+not, in a correlation-dominated box? Reference: the ECG state of phase_hd_box.py."""
 import numpy as np
 from scipy.linalg import eigh
 

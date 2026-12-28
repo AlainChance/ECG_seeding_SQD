@@ -9,8 +9,7 @@ f_k = exp[-r'(L L' + iB)r], NonlinParam row = (vechL | vechB) (kernel-verified l
 Gates: G-S (typed prim rep vs pyscf); G-e (s-only electron vs -mu_e/2); G-D (ip-ovlp
 antisymmetry); G-norm (c'Sc = 1 under the layout — decisive for layout+branch); G-parity;
 Rayleigh. Observable: the proton radial density profile + <r_p>, <r_p^2> + <delta_ep>.
-Input: ECG state json via HD_STATE env (default runs/hd_ref/hd_state_latest.json, falling
-back to hd_state_K10.json). Output: phase_hd_box_results.npz (H, p_cfg, marginals, dims).
+Input: ECG state json (default data/hd_state_K141.json; HD_STATE env for another one). Output: phase_hd_box_results.npz (H, p_cfg, marginals, dims).
 """
 import json
 import os
@@ -22,11 +21,11 @@ MD = 3670.4829652
 MP = 1836.1526726100
 MUP = MD*MP/(MD + MP)
 MUE = MD*1.0/(MD + 1.0)
-E_GATE = -0.597897968559
+E_GATE = -0.597897968609   # Frolov, arXiv:2001.10649, Table I, corrected to these masses
 
 HD_DATA = "data"
 cand = [os.environ.get("HD_STATE", ""),
-        "data/hd_state_latest.json"]
+        "data/hd_state_K141.json"]
 STATE = next(p for p in cand if p and os.path.isfile(p))
 st = json.load(open(STATE))
 K = st["K"]

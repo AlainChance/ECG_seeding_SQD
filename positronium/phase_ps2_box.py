@@ -8,11 +8,11 @@ x3 = r4-r1 (the electrons); pseudo-particle masses mu = 1/2. Internal Hamiltonia
       - 1/|x1-x2| - 1/|x1-x3| + 1/|x2-x3| - (1/m0)[g1.g2 + g1.g3 + g2.g3]
 Register 1 (e+) is REPELLED by the reference (bound only through the electrons — the
 HD+ proton-register situation); registers 2,3 alone are each EXACTLY the Ps atom
-(E = -0.25, gate G-1). Thresholds: 2xPs = -0.5; ECG reference E = -0.5159992873
-(K=128, contacts ps2_contacts.json). ECG projection through the order-8 symmetrizer
+(E = -0.25, gate G-1). Thresholds: 2xPs = -0.5; ECG reference E = -0.5160035859
+(K=161, contacts ps2_contacts.json). ECG projection through the order-8 symmetrizer
 (+1 weights; amplitude c_m/sqrt(|G| sself_m), the psm-validated convention).
-Contacts (box side): pm orbit {delta(x2), delta(x3), CE(1,2), CE(1,3)} vs ECG
-2.176863e-2 per pair; same-sign {pp = delta(x1), ee = CE(2,3)} vs ECG 6.601081e-4."""
+Contacts (box side): pm orbit {delta(x2), delta(x3), CE(1,2), CE(1,3)} and
+same-sign {pp = delta(x1), ee = CE(2,3)}, each vs the ECG value of ps2_contacts.json."""
 import json
 import numpy as np
 from scipy.linalg import eigh
@@ -20,7 +20,7 @@ from pyscf import gto
 
 MU, M0 = 0.5, 1.0
 
-st = json.load(open("data/ps2_state_K128.json"))
+st = json.load(open("data/ps2_state_K161.json"))
 K = st["K"]; cvec = np.array(st["c"]); E_ECG = st["E"]
 As = []
 for m in range(K):

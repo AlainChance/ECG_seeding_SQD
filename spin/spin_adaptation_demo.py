@@ -3,7 +3,8 @@
 System: N atom, cc-pVDZ, M_S = 1/2 sector (4 alpha, 3 beta) — the ground state is the
 4S quartet (<S^2> = 3.75 exactly), with doublet states in the same M_S sector for the
 subspace minimum to drift toward.
-Constructions, swept over D (dets ranked by |FCI amplitude|):
+Constructions, swept over D (dets ranked by |FCI amplitude|,
+ties by index):
   naive      : top-D determinants, diagonalize H            -> E, <S^2> of ground vector
   completed  : close the set under same-spatial-occupancy spin reassignment (makes the
                quartet CSFs REPRESENTABLE in the span), rediagonalize
@@ -21,7 +22,8 @@ import matplotlib.pyplot as plt
 from pyscf import gto, scf, ao2mo, fci
 from pyscf.fci import cistring, spin_op, direct_spin1
 
-mol = gto.M(atom="N 0 0 0", basis="cc-pvdz", spin=3, verbose=0)
+mol = gto.M(atom="N 0 0 0", basis="cc-pvdz", spin=3, verbose=0,
+            symmetry="SO3")                      # fixes the orientation of the degenerate p and d orbitals
 mf = scf.ROHF(mol).run()
 norb = mf.mo_coeff.shape[1]
 nelec = (4, 3)                                   # M_S = 1/2
@@ -89,7 +91,8 @@ def adapted(Hs, S2):
     v = X @ u[:, 0]
     return float(w[0]), float(v @ S2 @ v)
 
-order = np.argsort(-np.abs(ci).ravel())
+# equal amplitudes (determinants related by a rotation) are ordered by their index, so that every run selects the same sets
+order = np.lexsort((np.arange(ci.size), -np.round(np.abs(ci).ravel(), 7)))
 rows = []
 print(f"\n{'D':>4} | {'E naive':>11} {'<S2>':>6} | {'E compl':>11} {'<S2>':>6} {'Dc':>4} |"
       f" {'E adapted':>11} {'<S2>':>6}")

@@ -7,8 +7,7 @@ space |i j k>:
             vectorized (per-axis Gaussian moments up to x^8 for d x d pairs)
 Gates: (G-quad) contact-ERI closed form vs numeric quadrature on sample primitive quadruples;
 positivity; and the anatomy itself — the projected-ECG vector's <delta> must approach the ECG-side
-truths (psh_contact_operators.py: eN_total 0.29797015, pN 0.00134922, eP_total 0.04172880,
-ee 0.00388392) as the box grows.
+values (psh_contacts.py, data/psh_contacts.json) as the box grows.
 """
 import io
 import numpy as np
@@ -18,7 +17,8 @@ src = src.split("fci = UH[:, 0]", 1)[0]
 exec(src)                     # H, wH, UH, p_cfg, ne, npb, dim, B_e, B_p, TYPES, prim_rep, ...
 fci = UH[:, 0]
 
-ECG_TRUTH = {"eN": 0.29797015, "pN": 0.00134922, "eP": 0.04172880, "ee": 0.00388392}
+import json
+ECG_TRUTH = json.load(open("data/psh_contacts.json"))["contacts"]
 
 # ---------- one-body: orbital values at the origin ----------
 def val0(C):
@@ -98,9 +98,9 @@ def props(vec):
 pn = p_cfg/np.linalg.norm(p_cfg)
 rows = {"in-box FCI (s+p+d, dim 8800)": props(fci),
         "projected ECG (normalized)":   props(pn)}
-print(f"\n=== contact densities in the 1c box vs ECG truth ===")
+print(f"\n=== contact densities in the box vs the ECG reference ===")
 print(f"{'vector':>30} | {'eN(tot)':>10} | {'pN':>10} | {'eP(tot)':>10} | {'ee':>10}")
-print(f"{'ECG K=128 truth':>30} | {ECG_TRUTH['eN']:>10.6f} | {ECG_TRUTH['pN']:>10.6f} | "
+print(f"{'ECG K=200 reference':>30} | {ECG_TRUTH['eN']:>10.6f} | {ECG_TRUTH['pN']:>10.6f} | "
       f"{ECG_TRUTH['eP']:>10.6f} | {ECG_TRUTH['ee']:>10.6f}")
 for name, pr in rows.items():
     assert all(v > 0 for v in pr.values()), "positivity gate"
@@ -112,7 +112,7 @@ orders = {
     "oracle": np.argsort(-np.abs(fci)),
 }
 from scipy.linalg import eigh as _eigh
-print(f"\n=== property(D) in the 1c box (subspace ground vector; E dE in mHa vs box FCI) ===")
+print(f"\n=== property(D) in the box (subspace ground vector; E dE in mHa vs box FCI) ===")
 print(f"{'D':>5} {'sel':>7} | {'dE':>8} | {'eN':>10} | {'pN':>10} | {'eP':>10} | {'ee':>10}")
 for D in (64, 128, 256, 512, 1024):
     for name, o in orders.items():

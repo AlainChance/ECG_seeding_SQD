@@ -1,0 +1,53 @@
+{
+ "pub0": {
+  "circuit": "ECG joint",
+  "valid_shots": 2725,
+  "valid_percent": 66.5283203125,
+  "distinct": 582,
+  "dE_mHa": 10.557858165256228,
+  "ecg_weight": 0.7994197195865058,
+  "ecg_topN_mHa": 3.8753444897565714e-09,
+  "top64_augmented": {
+   "configs": 608,
+   "dE_mHa": 0.0682491900561022,
+   "ecg_topN_mHa": -1.255662240851052e-10
+  },
+  "top128_augmented": {
+   "configs": 626,
+   "dE_mHa": 0.0433237141892473,
+   "ecg_topN_mHa": 3.167355266953109e-09
+  }
+ },
+ "pub1": {
+  "circuit": "ECG product-marginals",
+  "valid_shots": 3788,
+  "valid_percent": 92.48046875,
+  "distinct": 323,
+  "dE_mHa": 0.7724363158323477,
+  "ecg_weight": 0.8265325654517208,
+  "ecg_topN_mHa": 0.0005981750127448393,
+  "top64_augmented": {
+   "configs": 341,
+   "dE_mHa": 0.24990839253380415,
+   "ecg_topN_mHa": 0.0001445321977655567
+  },
+  "top128_augmented": {
+   "configs": 375,
+   "dE_mHa": 0.07648233727253206,
+   "ecg_topN_mHa": 2.4980866264456836e-06
+  }
+ },
+ "pub2": {
+  "circuit": "uniform control",
+  "valid_shots": 3887,
+  "valid_percent": 94.8974609375,
+  "distinct": 990,
+  "dE_mHa": 5.035773715217129,
+  "ecg_weight": 0.8267607943976722,
+  "ecg_topN_mHa": 3.174682738915635e-09
+ },
+ "circuit_fidelity": {
+  "joint": 0.9999817602450977,
+  "marginals": 0.9999836628403481
+ }
+}

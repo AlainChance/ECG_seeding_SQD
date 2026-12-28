@@ -1,7 +1,7 @@
 #!/usr/bin/env python
-"""HD+ QPU submission (requires Alain's explicit per-job go with a seconds estimate):
-ONE Sampler job, 2 pubs (ECG joint proposer + uniform control), 2 x NQ qubits, 4096 shots
-each. Loads the box from phase_hd_box_results.npz (built from the REAL post-deep state).
+"""HD+ QPU submission (consumes QPU time of the account that runs it):
+ONE Sampler job, 3 pubs (ECG joint proposer, ECG product-marginals proposer, uniform control), 2 x NQ qubits, 4096 shots
+each. Loads the box from phase_hd_box_results.npz (written by phase_hd_box.py).
 Set HD_QPU_DRYRUN=1 to transpile + report depths/quota WITHOUT submitting (the estimate
 step); only HD_QPU_DRYRUN=0 submits. Job record -> hd_qpu_job.json."""
 import json
@@ -65,7 +65,7 @@ print(f"transpiled: joint depth {t_joint.depth()} ({n2q} two-qubit), "
       f"product depth {t_prod.depth()}, uniform depth {t_uni.depth()}")
 print("plan: 3 pubs x 4096 shots (estimate ~8-12 s QPU; PsH 2-pub precedent ~5 s)")
 if DRY:
-    print("DRY RUN — nothing submitted. Set HD_QPU_DRYRUN=0 after the per-job go.")
+    print("DRY RUN — nothing submitted. Set HD_QPU_DRYRUN=0 to submit.")
 else:
     sampler = SamplerV2(mode=backend)
     job = sampler.run([t_joint, t_prod, t_uni], shots=4096)

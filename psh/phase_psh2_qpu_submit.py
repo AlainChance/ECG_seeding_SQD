@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""PsH-2 QPU submission (Alain's explicit go, 2026-08-31): ONE Sampler job, 2 pubs
+"""PsH hardware submission (consumes QPU time of the account that runs it): ONE Sampler job, 2 pubs
 (pair-correlated ECG proposer + uniform control), 15 qubits, 4096 shots each.
 Prints remaining-quota info BEFORE submitting; saves job id for polling."""
 import io

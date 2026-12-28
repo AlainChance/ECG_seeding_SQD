@@ -3,6 +3,7 @@
 (github.com/AlainChance/SQD_Alain): step_1 build sampler circuits, step_2 sample on AerSimulator,
 step_3 configuration-recovery + subspace diagonalization loop. The fermionic-Hamiltonian layer is
 swapped for the PsH multicomponent product-space solver (phase_psh1c box: 20 x 20 x 22 = 8800).
+Last part: the ECG top-256 set augmented by the sampled configurations (saved for phase_psh_topD_matched.py).
 
 Encoding: binary registers |i>|j>|k> (5+5+5 = 15 qubits), config = (alpha-e orb, beta-e orb, e+ orb).
 Sampler A (ECG-informed): per-register StatePreparation of the ECG marginal distributions —
@@ -126,10 +127,23 @@ def sqd_run_pair(shots, iters=4, seed0=17):
         for a_, (i, j, k) in zip(vec**2, cfgs):
             Pij[i, j] += a_; m3[k] += a_
         Pij /= Pij.sum(); m3 /= m3.sum()
+    return cfgs
 
 for shots in (512, 2048):
     print(f"--- pair-correlated proposer, shots {shots} ---")
-    sqd_run_pair(shots)
+    pair_cfgs = sqd_run_pair(shots)
 
 print(f"\nreference: in-basis FCI {E_FCI:.6f}; ECG variational bound (E_proj) {float(d['E_proj']):.6f}")
-print("ECG-ranked E(D) ceiling from 1c: D=128 15.2 | D=256 4.5 | D=512 0.9 mHa")
+rank = np.argsort(-np.abs(p_cfg))
+def dE_top(sel):
+    sel = np.array(sorted(sel)); return 1000*(float(eigh(H[np.ix_(sel, sel)])[0][0]) - E_FCI)
+print("ECG-ranked E(D) ceiling: " + " | ".join(f"D={D} {dE_top(rank[:D]):.2f}" for D in (128, 256, 512)) + " mHa")
+
+# reference augmentation: ECG top-256 together with every configuration of the pair-correlated run (2,048 shots x 4)
+aug = set(rank[:256].tolist()) | {(i*ne + j)*npb + k for (i, j, k) in pair_cfgs}
+import json
+rec = {"N_aer_distinct": len(pair_cfgs), "N_aug_aer": len(aug), "aer_aug_mHa": dE_top(aug), "top256_mHa": dE_top(rank[:256])}
+print(f"ECG top-256 alone {rec['top256_mHa']:.2f} mHa; with the {len(pair_cfgs)} sampled configurations "
+      f"({len(aug)} in all) {rec['aer_aug_mHa']:.2f} mHa")
+json.dump(rec, open("data/phase_psh2_aer_augmented.json", "w"), indent=1)
+print("saved phase_psh2_aer_augmented.json")
